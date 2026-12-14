@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>monitor casa</title>
+<meta name="theme-color" content="#ffffff" id="cor-tema">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Casa">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="icon" href="icones/icone-192.png">
+<script>/* tema antes de desenhar (sem piscar) */ try { var t = localStorage.getItem('mc-tema'); if (t) document.documentElement.dataset.tema = t; } catch (e) {}</script>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div class="tampa-ios" aria-hidden="true"></div>
+
+<header id="topo">
+  <div class="simbolo"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg></div>
+  <button class="marca" id="btn-casa" aria-label="Trocar de casa"><small>monitor casa</small><b id="nome-casa">—</b></button>
+  <button class="tema" id="btn-tema" aria-label="Modo claro ou escuro"></button>
+  <button class="sync" id="sync" aria-label="Sincronização"><i></i><span>—</span></button>
+</header>
+
+<main>
+  <section class="tela ativa" id="t-inicio"></section>
+  <section class="tela" id="t-agenda"></section>
+  <section class="tela" id="t-listas"></section>
+  <section class="tela" id="t-pessoas"></section>
+  <section class="tela" id="t-mais"></section>
+  <!-- telas dentro de "Mais" -->
+  <section class="tela" id="t-limpeza"></section>
+  <section class="tela" id="t-itens"></section>
+  <section class="tela" id="t-manut"></section>
+  <section class="tela" id="t-financas"></section>
+  <section class="tela" id="t-wifi"></section>
+  <section class="tela" id="t-automacao"></section>
+  <section class="tela" id="t-seguranca"></section>
+  <section class="tela" id="t-casas"></section>
+  <section class="tela" id="t-ajustes"></section>
+</main>
+
+<nav id="barra">
+  <button class="on" data-vai="inicio"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Início<span class="ponto" id="ponto-inicio"></span></button>
+  <button data-vai="agenda"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Agenda</button>
+  <button data-vai="listas"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>Listas</button>
+  <button data-vai="pessoas"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .6 3.2 2.3 3.5 5.2"/></svg>Pessoas</button>
+  <button data-vai="mais"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg>Mais</button>
+</nav>
+
+<div class="veu" id="veu"></div>
+<div class="folha" id="folha" role="dialog" aria-modal="true">
+  <div class="alca"></div>
+  <div class="cab"><div><h3 id="folha-titulo"></h3><div class="meta" id="folha-meta"></div></div><button class="fechar" id="folha-fechar" aria-label="Fechar">✕</button></div>
+  <div class="rolagem" id="folha-corpo"></div>
+</div>
+
+<!-- leitor de manuais (PDF) e fotos -->
+<section class="leitor" id="leitor" hidden>
+  <div class="leitor-cab">
+    <button class="fechar" id="leitor-fechar" aria-label="Fechar">✕</button>
+    <div class="leitor-t"><b id="leitor-titulo">Arquivo</b><small id="leitor-pag"></small></div>
+    <button class="zoom" id="leitor-menos" aria-label="Diminuir">−</button>
+    <button class="zoom" id="leitor-mais" aria-label="Aumentar">+</button>
+  </div>
+  <div class="leitor-paginas" id="leitor-paginas"></div>
+</section>
+<div class="toast" id="toast"></div>
+<input type="file" id="escolher-arquivo" hidden>
+
+<script src="js/base.js?v=1"></script>
+<script src="js/dados.js?v=1"></script>
+<script src="js/telas.js?v=1"></script>
+<script src="js/mais.js?v=1"></script>
+</body>
+</html>
