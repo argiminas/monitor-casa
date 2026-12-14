@@ -149,7 +149,7 @@ DESENHA.inicio = function () {
   <div class="cartao lista">
     ${vespera.map((x) => linhaRotina(x, { titulo: 'Hoje à noite: ' + x.r.nome, extra: ' · coleta amanhã', semRec: true })).join('')}
     ${deHoje.map((x) => linhaRotina(x, { feito: true })).join('')}
-    ${vemHoje.map((p) => `<button class="item toca" data-pessoa="${p.id}"><div class="corpo"><div class="t">${esc(p.nome)} vem hoje</div><div class="meta">${esc([p.funcao, p.horario].filter(Boolean).join(' · '))}</div></div><span class="seta">›</span></button>`).join('')}
+    ${vemHoje.map((p) => `<button class="item toca" data-pessoa="${p.id}"><div class="corpo"><div class="t">${esc(p.nome)} vem hoje</div><div class="meta">${esc([p.funcao, textoHorario(p)].filter(Boolean).join(' · '))}</div></div><span class="seta">›</span></button>`).join('')}
     ${!vespera.length && !deHoje.length && !vemHoje.length ? '<div class="vazio">Nada marcado para hoje</div>' : ''}
   </div>
   ${afazeres.length ? `<h2>Afazeres <a class="mais" data-vai="listas" onclick="ABA_LISTA='afazeres'">Ver ›</a></h2><div class="cartao lista">${afazeres.slice(0, 5).map(linhaLista).join('')}</div>` : ''}
@@ -250,7 +250,7 @@ function formRotina(r) {
     { k: 'comodo', r: 'Cômodo / área', t: 'select', op: opComodos },
     { k: 'rec', r: 'Repete', t: 'recorrencia' },
     { k: 'prox', r: 'Próxima vez', t: 'data', dica: 'Para "dias da semana" não precisa' },
-    { k: 'responsavel', r: 'Responsável', t: 'texto', ph: 'Ex.: Renata, jardineiro' },
+    { k: 'responsavel', r: 'Responsável', t: 'texto', ph: 'Ex.: faxineira, jardineiro' },
     { k: 'insumos', r: 'O que comprar antes', t: 'texto', inteiro: true, ph: 'Ex.: veneno, cloro (deixe vazio se não precisa)' },
     { k: 'aviso', r: 'Avisar quantos dias antes', t: 'numero' },
     { k: 'contato', r: 'Contato', t: 'select', op: () => [['', '—'], ...daCasa('pessoa').map((p) => [p.id, p.nome])] },
@@ -343,11 +343,12 @@ let ABA_LISTA = 'compras';
 function linhaLista(x) {
   const meta = [x.qtd, x.lista === 'falta' && x.prioridade ? 'prioridade ' + x.prioridade : '', x.valor ? reais(x.valor) : '', x.prazo ? 'até ' + dataCurta(x.prazo) : '', x.responsavel, nomeComodo(x.comodo), x.nota].filter(Boolean).join(' · ');
   return `<div class="item ${x.feito ? 'feito' : ''}"><button class="marcar ${x.feito ? 'on' : ''}" data-marca="${x.id}" aria-label="Marcar"></button>
-    <button class="corpo toca" data-li="${x.id}" style="text-align:left"><div class="t">${esc(x.texto)}</div><div class="meta">${bolinha(x.criadoPor)}${esc(meta)}</div></button></div>`;
+    <button class="corpo toca" data-li="${x.id}" style="text-align:left"><div class="t">${esc(x.texto)}</div><div class="meta">${bolinha(x.criadoPor)}${esc(meta)}</div></button>${(x.fotos || [])[0] ? `<img class="mini" data-li-foto="${x.id}" data-mini="${esc(x.fotos[0].c)}" alt="">` : ''}</div>`;
 }
 function ligaLinhasLista(el) {
   $$('[data-marca]', el).forEach((b) => b.addEventListener('click', () => { const x = pega(b.dataset.marca); x.feito = !x.feito; if (x.feito) x.feitoEm = hojeIso(); salva(x); }));
   $$('[data-li]', el).forEach((b) => b.addEventListener('click', () => formItemLista(pega(b.dataset.li))));
+  $$('[data-li-foto]', el).forEach((img) => { miniatura(img.dataset.mini).then((u) => { if (u) img.src = u; }); img.addEventListener('click', () => abreArquivo(pega(img.dataset.liFoto).fotos[0])); });
 }
 function formItemLista(x) {
   const extra = {
@@ -357,6 +358,7 @@ function formItemLista(x) {
   }[x.lista] || [];
   formulario('Editar', [
     { k: 'texto', r: 'O quê', t: 'texto', obrig: true, inteiro: true },
+    { k: 'fotos', r: 'Foto do item', t: 'fotos', dica: 'Toque no ícone da câmera: tirar foto ou escolher do álbum' },
     { k: 'qtd', r: 'Quantidade', t: 'texto' },
     { k: 'lista', r: 'Lista', t: 'select', op: LISTAS },
     ...extra,
@@ -405,7 +407,7 @@ DESENHA.pessoas = function () {
     ${semana}
     <div class="cartao lista">${ps.map((p) => `<div class="item"><button class="corpo toca" data-pessoa="${p.id}" style="text-align:left"><div class="t">${bolinha(p.nome)}${esc(p.nome)}</div>
       <div class="meta">${esc([p.funcao, p.papel === 'funcionario' && (p.dias || []).length ? p.dias.slice().sort().map((d) => SEM_3[d]).join(', ') : '', p.telefone].filter(Boolean).join(' · '))}</div></button>
-      ${p.pix ? `<button class="botao peq" data-pix="${esc(p.pix)}">${IC.copiar} Pix</button>` : ''}</div>`).join('') || `<div class="vazio">${ABA_PESSOA === 'funcionario' ? 'Cadastre a Renata e os outros funcionários' : 'Gás, piscineiro, jardineiro, dedetizadora, técnico do ar…'}</div>`}</div>`;
+      ${p.pix ? `<button class="botao peq" data-pix="${esc(p.pix)}">${IC.copiar} Pix</button>` : ''}</div>`).join('') || `<div class="vazio">${ABA_PESSOA === 'funcionario' ? 'Cadastre os funcionários da casa' : 'Gás, piscineiro, jardineiro, dedetizadora, técnico do ar…'}</div>`}</div>`;
   $$('[data-pp]', el).forEach((b) => b.addEventListener('click', () => { ABA_PESSOA = b.dataset.pp; DESENHA.pessoas(); }));
   $('#p-nova').addEventListener('click', () => formPessoa(null));
 };
@@ -418,12 +420,26 @@ function formPessoa(p) {
     { k: 'telefone', r: 'Telefone / WhatsApp', t: 'tel' },
     { k: 'pix', r: 'Chave Pix', t: 'texto' },
     { k: 'dias', r: 'Dias que vem', t: 'semana' },
-    { k: 'horario', r: 'Horário', t: 'texto', ph: 'Ex.: 8h às 16h' },
+    { k: 'entrada', r: 'Entrada', t: 'hora' },
+    { k: 'saida', r: 'Saída', t: 'hora' },
     { k: 'valor', r: 'Valor (diária / mês / serviço)', t: 'dinheiro' },
-    { k: 'cpf', r: 'CPF', t: 'texto' },
+    { k: 'cpf', r: 'CPF', t: 'cpf' },
     { k: 'endereco', r: 'Endereço', t: 'texto', inteiro: true },
     { k: 'nota', r: 'Observações', t: 'area' },
-  ], p || { papel: ABA_PESSOA, dias: [] }, (v) => { if (nova) novo('pessoa', v); else Object.assign(p, v); if (!nova) salva(p); mudou(); }, nova ? {} : { aoApagar: () => apaga(p) });
+  ], valoresPessoa(p), (v) => {
+    if (v.entrada || v.saida) v.horario = ''; // o horário antigo, escrito à mão, dá lugar à entrada/saída
+    if (nova) novo('pessoa', v); else Object.assign(p, v); if (!nova) salva(p); mudou();
+  }, nova ? {} : { aoApagar: () => apaga(p) });
+}
+// horário antigo escrito à mão ("7 às 17", "8h-16h30") vira entrada/saída no formulário
+function valoresPessoa(p) {
+  if (!p) return { papel: ABA_PESSOA, dias: [] };
+  const v = { ...p };
+  if (!v.entrada && v.horario) {
+    const m = /(\d{1,2})(?:[:h](\d{2}))?\D+(\d{1,2})(?:[:h](\d{2}))?/.exec(v.horario);
+    if (m) { const z = (n) => String(n || 0).padStart(2, '0'); v.entrada = `${z(m[1])}:${z(m[2])}`; v.saida = `${z(m[3])}:${z(m[4])}`; }
+  }
+  return v;
 }
 function abrePessoa(p) {
   if (!p) return;
@@ -433,7 +449,7 @@ function abrePessoa(p) {
     <div class="campos">
       ${campo('Telefone', esc(p.telefone))}${campo('Pix', p.pix ? `<span class="segredo">${esc(p.pix)}</span>` : '')}
       ${p.papel === 'funcionario' ? campo('Dias', esc((p.dias || []).slice().sort().map((d) => SEM_3[d]).join(', '))) : ''}
-      ${campo('Horário', esc(p.horario))}${campo('Valor', p.valor ? reais(p.valor) : '')}${campo('CPF', esc(p.cpf))}
+      ${campo('Horário', esc(textoHorario(p)))}${campo('Valor', p.valor ? reais(p.valor) : '')}${campo('CPF', esc(formataCPF(p.cpf)))}
       ${campo('Endereço', esc(p.endereco), true)}${campo('Observações', esc(p.nota), true)}
       ${rots.length ? campo('Rotinas', esc(rots.map((r) => r.nome).join(', ')), true) : ''}
     </div>

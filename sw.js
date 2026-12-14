@@ -1,8 +1,8 @@
 /* monitor-casa — guarda o app no aparelho para abrir sem internet.
    Os dados ficam guardados pelo próprio app (e as fotos/manuais no cache "mc-arq"), não aqui. */
-const VERSAO = 'mc-v1';
+const VERSAO = 'mc-v2';
 const ARQUIVOS = [
-  './', 'index.html', 'style.css?v=1', 'js/base.js?v=1', 'js/dados.js?v=1', 'js/telas.js?v=1', 'js/mais.js?v=1', 'manifest.webmanifest',
+  './', 'index.html', 'style.css?v=2', 'js/base.js?v=2', 'js/dados.js?v=2', 'js/telas.js?v=2', 'js/mais.js?v=2', 'manifest.webmanifest',
   'fontes/quicksand.woff2', 'icones/icone-180.png', 'icones/icone-192.png', 'icones/icone-512.png',
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs',
 ];

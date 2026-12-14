@@ -1,4 +1,4 @@
-/* monitor-casa — "Mais": limpeza e Renata, itens e manuais, manutenção, finanças, Wi-Fi, automação, segurança, casas, ajustes */
+/* monitor-casa — "Mais": limpeza, itens e manuais, manutenção, finanças, Wi-Fi, automação, segurança, casas, ajustes */
 'use strict';
 
 const cabSub = (titulo, botaoNovo) => `<button class="voltar" data-vai="mais">‹ Mais</button>
@@ -11,7 +11,7 @@ DESENHA.mais = function () {
   const abertas = daCasa('manutencao').filter((m) => m.status !== 'resolvido').length;
   const mod = (vai, ic, t, d) => `<button class="cartao modulo" data-vai="${vai}"><div class="icone">${ic}</div><div><div class="t">${t}</div><div class="d">${d}</div></div><span class="seta">›</span></button>`;
   el.innerHTML = `<h1>Mais</h1><p class="sub">${esc(casaAtual()?.nome || '')}</p>
-    ${mod('limpeza', IC.vassoura, 'Limpeza e Renata', venc ? `${plural(venc, 'tarefa vencida', 'tarefas vencidas')} para a próxima faxina` : 'Tarefas por cômodo e o dia da faxina')}
+    ${mod('limpeza', IC.vassoura, 'Limpeza', venc ? `${plural(venc, 'tarefa vencida', 'tarefas vencidas')} para a próxima faxina` : 'Tarefas por cômodo e o dia da faxina')}
     ${mod('itens', IC.caixa, 'Itens e manuais', `${plural(daCasa('item').length, 'item', 'itens')}: foto, modelo, série, instalação, garantia`)}
     ${mod('manut', IC.ferramenta, 'Manutenção e histórico', abertas ? plural(abertas, 'em aberto', 'em aberto') : 'Consertos e tudo o que já foi feito')}
     ${mod('financas', IC.dinheiro, 'Finanças', 'Gastos da casa por mês e categoria')}
@@ -23,14 +23,16 @@ DESENHA.mais = function () {
     <p class="rodape nota" style="text-align:center">monitor-casa ${VERSAO_APP}</p>`;
 };
 
-// ------------------------------------------------------------ LIMPEZA E RENATA
+// ------------------------------------------------------------ LIMPEZA (faxina)
 let ABA_LIMP = 'dia';
 function tarefaVence(t) { return !t.ultima || diasAte(somaDias(t.ultima, t.cada || 7)) <= 0; }
 const tarefasVencidas = () => daCasa('limpeza').filter(tarefaVence);
+// marcadas hoje pela tela "Dia da faxina": dá para desmarcar (volta como estava)
+const feitaHoje = (t) => t.ultima === hojeIso() && t.antes !== undefined;
 DESENHA.limpeza = function () {
   const el = $('#t-limpeza');
   const ts = daCasa('limpeza');
-  const pedidos = daCasa('lista').filter((x) => x.lista === 'renata' && !x.feito);
+  const pedidos = daCasa('lista').filter((x) => x.lista === 'faxina' && !x.feito); // pedidos avulsos para a faxina
   const porComodo = (lista) => {
     const grupos = {};
     lista.forEach((t) => (grupos[t.comodo || ''] = grupos[t.comodo || ''] || []).push(t));
@@ -39,39 +41,64 @@ DESENHA.limpeza = function () {
   };
   const linhaT = (t, marcar) => {
     const prox = t.ultima ? somaDias(t.ultima, t.cada || 7) : null;
-    return `<div class="item">${marcar ? `<button class="marcar" data-limpo="${t.id}" aria-label="Feito"></button>` : ''}
-      <button class="corpo toca" data-tl="${t.id}" style="text-align:left"><div class="t">${esc(t.texto)}</div><div class="meta">${t.cada === 1 ? 'Toda faxina' : `A cada ${t.cada || 7} dias`}${t.ultima ? ' · última ' + dataCurta(t.ultima) : ''}</div></button>
+    const on = marcar && feitaHoje(t);
+    return `<div class="item ${on ? 'feito' : ''}">${marcar ? `<button class="marcar ${on ? 'on' : ''}" data-limpo="${t.id}" aria-label="${on ? 'Desmarcar' : 'Feito'}"></button>` : ''}
+      <button class="corpo toca" data-tl="${t.id}" style="text-align:left"><div class="t">${esc(t.texto)}</div><div class="meta">${t.cada === 1 ? 'Toda faxina' : `A cada ${t.cada || 7} dias`}${t.ultima && !on ? ' · última ' + dataCurta(t.ultima) : ''}</div></button>
       ${!marcar ? (tarefaVence(t) ? '<span class="pilula a">vencida</span>' : `<span class="pilula">${dataCurta(prox)}</span>`) : ''}</div>`;
   };
   let corpo;
   if (ABA_LIMP === 'dia') {
     const venc = ts.filter(tarefaVence);
-    corpo = `<p class="nota" style="margin-top:0">Lista da próxima faxina: o que venceu em cada cômodo + os pedidos de vocês. Marque o que a Renata fez; o resto fica para a próxima.</p>
-      <form class="add-rapido" id="add-pedido"><input id="pedido-texto" placeholder="Pedido para a Renata" autocomplete="off" enterkeyhint="done"><button>+</button></form>
+    const hoje = ts.filter(feitaHoje);
+    corpo = `<p class="nota" style="margin-top:0">Lista da próxima faxina: o que venceu em cada cômodo + os pedidos de vocês. Marque o que foi feito; o resto fica para a próxima. Marcou errado? Toque de novo para desmarcar.</p>
+      <form class="add-rapido" id="add-pedido"><input id="pedido-texto" placeholder="Pedido para a faxina" autocomplete="off" enterkeyhint="done"><button>+</button></form>
       ${pedidos.length ? `<h2>Pedidos</h2><div class="cartao lista">${pedidos.map(linhaLista).join('')}</div>` : ''}
-      ${porComodo(venc).map(([id, l]) => `<h2>${esc(nomeComodo(id) || 'Geral')}</h2><div class="cartao lista">${l.map((t) => linhaT(t, true)).join('')}</div>`).join('') || (pedidos.length ? '' : '<div class="vazio">Tudo em dia</div>')}
-      <div class="botoes"><button class="botao principal largo" id="envia-renata">${IC.zap} Mandar a lista para a Renata</button></div>`;
+      ${porComodo(venc).map(([id, l]) => `<h2>${esc(nomeComodo(id) || 'Geral')}</h2><div class="cartao lista">${l.map((t) => linhaT(t, true)).join('')}</div>`).join('') || (pedidos.length || hoje.length ? '' : '<div class="vazio">Tudo em dia</div>')}
+      ${hoje.length ? `<h2>Feitas hoje (${hoje.length})</h2><div class="cartao lista">${hoje.map((t) => linhaT(t, true)).join('')}</div>` : ''}
+      <div class="botoes"><button class="botao principal largo" id="envia-faxina">${IC.zap} Mandar a lista da faxina</button></div>`;
   } else {
-    corpo = porComodo(ts).map(([id, l]) => `<h2>${esc(nomeComodo(id) || 'Geral')}</h2><div class="cartao lista">${l.map((t) => linhaT(t, false)).join('')}</div>`).join('') || '<div class="vazio">Nenhuma tarefa. Toque em + para criar.</div>';
+    corpo = (porComodo(ts).map(([id, l]) => `<h2>${esc(nomeComodo(id) || 'Geral')}</h2><div class="cartao lista">${l.map((t) => linhaT(t, false)).join('')}</div>`).join('') || '<div class="vazio">Nenhuma tarefa. Toque em + para criar.</div>')
+      + `<div class="botoes"><button class="botao largo" id="limp-padrao">Voltar as tarefas ao padrão</button></div>
+      <p class="nota">Volta as tarefas que vieram com o app como no começo (nomes, frequência e sem "última vez"). As tarefas que vocês criaram continuam.</p>`;
   }
   el.innerHTML = `${cabSub('Limpeza', true)}
-    <div class="segm"><button data-al="dia" class="${ABA_LIMP === 'dia' ? 'on' : ''}">Dia da Renata</button><button data-al="comodo" class="${ABA_LIMP === 'comodo' ? 'on' : ''}">Por cômodo</button></div>${corpo}`;
+    <div class="segm"><button data-al="dia" class="${ABA_LIMP === 'dia' ? 'on' : ''}">Dia da faxina</button><button data-al="comodo" class="${ABA_LIMP === 'comodo' ? 'on' : ''}">Por cômodo</button></div>${corpo}`;
   $$('[data-al]', el).forEach((b) => b.addEventListener('click', () => { ABA_LIMP = b.dataset.al; DESENHA.limpeza(); }));
   $('#sub-novo').addEventListener('click', () => formLimpeza(null));
   $$('[data-tl]', el).forEach((b) => b.addEventListener('click', () => formLimpeza(pega(b.dataset.tl))));
-  $$('[data-limpo]', el).forEach((b) => b.addEventListener('click', () => { const t = pega(b.dataset.limpo); t.ultima = hojeIso(); b.classList.add('on'); setTimeout(() => salva(t), 250); }));
-  $('#add-pedido', el)?.addEventListener('submit', (e) => { e.preventDefault(); const v = $('#pedido-texto').value.trim(); if (!v) return; novo('lista', { lista: 'renata', texto: v, feito: false }); $('#pedido-texto').value = ''; DESENHA.limpeza(); });
-  $('#envia-renata', el)?.addEventListener('click', () => {
+  $$('[data-limpo]', el).forEach((b) => b.addEventListener('click', () => {
+    const t = pega(b.dataset.limpo);
+    if (feitaHoje(t)) { t.ultima = t.antes || ''; delete t.antes; b.classList.remove('on'); }
+    else { t.antes = t.ultima || ''; t.ultima = hojeIso(); b.classList.add('on'); }
+    setTimeout(() => salva(t), 250);
+  }));
+  $('#add-pedido', el)?.addEventListener('submit', (e) => { e.preventDefault(); const v = $('#pedido-texto').value.trim(); if (!v) return; novo('lista', { lista: 'faxina', texto: v, feito: false }); $('#pedido-texto').value = ''; DESENHA.limpeza(); });
+  $('#limp-padrao', el)?.addEventListener('click', () => { if (confirm('Voltar as tarefas de limpeza ao padrão?')) { const n = restauraLimpeza(); toast(`${plural(n, 'tarefa restaurada', 'tarefas restauradas')}`); } });
+  $('#envia-faxina', el)?.addEventListener('click', () => {
     const venc = ts.filter(tarefaVence);
-    const txt = [`Oi Renata! Lista da faxina (${dataCurta(hojeIso())}):`, '',
+    const txt = [`Lista da faxina (${dataCurta(hojeIso())}):`, '',
       ...(pedidos.length ? ['*Pedidos*', ...pedidos.map((p) => '• ' + p.texto), ''] : []),
       ...porComodo(venc).flatMap(([id, l]) => [`*${nomeComodo(id) || 'Geral'}*`, ...l.map((t) => '• ' + t.texto), '']),
       'Obrigado!'].join('\n');
-    const renata = daCasa('pessoa').find((p) => /renata/i.test(p.nome) && p.telefone);
-    if (renata) abrirLink(zapLink(renata.telefone, txt)); else compartilhaTexto(txt, 'Faxina');
+    // se houver um funcionário com a função "faxina/faxineira" e telefone, abre o WhatsApp dele; senão, o menu de compartilhar
+    const fax = daCasa('pessoa').filter((p) => p.papel === 'funcionario' && /faxin|diarista|limpeza/i.test(p.funcao || '') && p.telefone);
+    if (fax.length === 1) abrirLink(zapLink(fax[0].telefone, txt)); else compartilhaTexto(txt, 'Faxina');
   });
   ligaLinhasLista(el);
 };
+function restauraLimpeza() {
+  const c = casaAtual(); let n = 0;
+  const idComodo = Object.fromEntries(comodos().map((x) => [x.nome, x.id]));
+  const daCasaTodas = Object.values(DB.regs).filter((r) => r.tipo === 'limpeza' && r.casa === c.id); // inclui apagadas
+  LIMPEZA_PADRAO.forEach(([com, texto, cada]) => {
+    const cid = idComodo[com] || '';
+    const t = daCasaTodas.find((r) => r.texto === texto && (r.comodo || '') === cid);
+    if (t) { t.apagado = false; t.cada = cada; t.ultima = ''; delete t.antes; salva(t, true); }
+    else novo('limpeza', { casa: c.id, comodo: cid, texto, cada });
+    n++;
+  });
+  mudou(); return n;
+}
 function formLimpeza(t) {
   const nova = !t;
   formulario(nova ? 'Nova tarefa de limpeza' : 'Tarefa de limpeza', [

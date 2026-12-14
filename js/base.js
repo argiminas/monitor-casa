@@ -1,7 +1,7 @@
 /* monitor-casa — base: utilidades, folha (janela de baixo), formulários, fotos/arquivos, leitor de PDF, calendário (.ics) */
 'use strict';
 
-const VERSAO_APP = 'mc-v1';
+const VERSAO_APP = 'mc-v2';
 const params = new URLSearchParams(location.search);
 // ?teste=caio ou ?teste=camila → modo de teste no PC: sem GitHub, cada aba é "um celular" e os dois
 // sincronizam por um "GitHub de mentira" guardado no próprio navegador.
@@ -65,6 +65,14 @@ function numero(s) { // aceita "1.234,56", "1234.56", "R$ 80"
   if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
   const n = parseFloat(t); return Number.isFinite(n) ? n : 0;
 }
+// CPF sempre com pontos e traço: 123.456.789-01 (vai formatando enquanto digita)
+function formataCPF(s) {
+  const d = digitos(s).slice(0, 11);
+  return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+}
+// "07:00" → "7h", "07:30" → "7h30"
+function formataHora(h) { const m = /^(\d{1,2}):(\d{2})/.exec(h || ''); return m ? `${+m[1]}h${m[2] === '00' ? '' : m[2]}` : ''; }
+function textoHorario(p) { return p.entrada && p.saida ? `${formataHora(p.entrada)} às ${formataHora(p.saida)}` : p.entrada ? 'a partir das ' + formataHora(p.entrada) : (p.horario || ''); }
 const novoId = (p = 'r') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 // cor fixa por pessoa (bolinha com a inicial)
@@ -147,6 +155,7 @@ function formulario(titulo, campos, valores, aoSalvar, opc = {}) {
   campos.filter((c) => c.t === 'fotos' || c.t === 'arquivos').forEach((c) => { anexos[c.k] = [...(v[c.k] || [])]; desenhaAnexos(corpo, c, anexos[c.k]); });
   campos.filter((c) => c.t === 'recorrencia').forEach((c) => ligaRecorrencia(corpo, c.k));
   $$('.semana-sel button', corpo).forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); b.classList.toggle('on'); }));
+  $$('[data-cpf]', corpo).forEach((i) => i.addEventListener('input', () => { i.value = formataCPF(i.value); }));
   $('#form-gen', corpo).addEventListener('submit', (e) => e.preventDefault());
   $('#f-salvar', corpo).addEventListener('click', async (e) => {
     e.preventDefault();
@@ -181,6 +190,8 @@ function campoForm(c, val) {
     case 'numero': return `<div class="${cls}">${rot}<input data-k="${c.k}" inputmode="decimal" value="${esc(val)}"${ph}>${dica}</div>`;
     case 'dinheiro': return `<div class="${cls}">${rot}<input data-k="${c.k}" inputmode="decimal" value="${val === '' || val === undefined ? '' : esc(String(val).replace('.', ','))}" placeholder="R$ 0,00">${dica}</div>`;
     case 'data': return `<div class="${cls}">${rot}<input data-k="${c.k}" type="date" value="${esc(val)}">${dica}</div>`;
+    case 'hora': return `<div class="${cls}">${rot}<input data-k="${c.k}" type="time" step="900" value="${esc(val)}">${dica}</div>`;
+    case 'cpf': return `<div class="${cls}">${rot}<input data-k="${c.k}" data-cpf inputmode="numeric" maxlength="14" placeholder="000.000.000-00" value="${esc(formataCPF(val))}">${dica}</div>`;
     case 'select': {
       const ops = (typeof c.op === 'function' ? c.op() : c.op).map((o) => Array.isArray(o) ? o : [o, o]);
       return `<div class="${cls}">${rot}<select data-k="${c.k}">${ops.map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(val ?? '') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${dica}</div>`;
@@ -297,7 +308,7 @@ async function adicionaAnexos(tipoCampo) {
 function desenhaAnexos(corpo, c, lista) {
   const box = $(`.anexos[data-k="${c.k}"]`, corpo);
   box.innerHTML = lista.map((a, i) => `<div class="anexo ${a.tipo === 'pdf' ? 'pdf' : ''}" data-i="${i}">${a.tipo === 'pdf' ? 'PDF<br>' + esc(a.n.slice(0, 18)) : ''}<button class="x" data-x="${i}" aria-label="Tirar">✕</button></div>`).join('')
-    + `<button class="anexo novo" aria-label="Adicionar">+</button>`;
+    + `<button class="anexo novo" aria-label="Adicionar">${c.t === 'fotos' ? IC.foto + '<small>Foto</small>' : '+'}</button>`;
   lista.forEach((a, i) => { if (a.tipo !== 'pdf') miniatura(a.c).then((u) => { const el = $(`.anexo[data-i="${i}"]`, box); if (u && el) el.insertAdjacentHTML('afterbegin', `<img src="${u}" alt="">`); }); });
   $$('[data-x]', box).forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); lista.splice(+b.dataset.x, 1); desenhaAnexos(corpo, c, lista); }));
   $('.anexo.novo', box).addEventListener('click', async (e) => {
