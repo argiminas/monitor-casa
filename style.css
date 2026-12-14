@@ -301,3 +301,14 @@ input.sw:checked, .f input.sw:checked { background: var(--cor) radial-gradient(c
 .mini.prod.vazia { display: grid; place-items: center; color: var(--cinza); }
 .foto-prod { width: 100%; max-height: 200px; object-fit: contain; border-radius: 14px; background: var(--cinza-cl); margin-bottom: 8px; }
 #pr-sug:empty { display: none; }
+
+/* cômodos: cartões no Início e na tela Cômodos */
+.comodos-grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.comodo-card { background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px; padding: 10px; min-height: 66px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; gap: 4px; color: var(--texto); font: inherit; box-shadow: var(--sombra); }
+.comodo-card .t { font-weight: 600; font-size: 13.5px; line-height: 1.2; }
+.comodo-card .st { font-size: 11.5px; color: var(--cinza-med); display: flex; align-items: center; gap: 5px; }
+.comodo-card .st::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--cor); flex-shrink: 0; }
+.comodo-card.a .st::before { background: var(--ambar); }
+.comodo-card.v { border-color: var(--vermelho); } .comodo-card.v .st::before { background: var(--vermelho); } .comodo-card.v .st { color: var(--vermelho); }
+.comodo-card:active { transform: scale(.97); }
+.hoje-cartao .item .t .quem { margin-right: 6px; }

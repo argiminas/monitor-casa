@@ -2,7 +2,7 @@
 'use strict';
 
 // ------------------------------------------------------------ navegação
-const RAIZ = { limpeza: 'mais', itens: 'mais', manut: 'mais', financas: 'mais', wifi: 'mais', automacao: 'mais', seguranca: 'mais', casas: 'mais', ajustes: 'mais' };
+const RAIZ = { comodo: 'mais', limpeza: 'mais', itens: 'mais', manut: 'mais', financas: 'mais', wifi: 'mais', automacao: 'mais', seguranca: 'mais', casas: 'mais', ajustes: 'mais' };
 const DESENHA = {};
 let telaAtual = 'inicio';
 function vai(t) {
@@ -104,8 +104,8 @@ document.addEventListener('click', (e) => {
   const f = e.target.closest('[data-feito]'); if (f) { formConcluir(pega(f.dataset.feito)); return; }
   const i = e.target.closest('[data-insumo]');
   if (i) { const r = pega(i.dataset.insumo); novo('lista', { lista: 'compras', texto: r.insumos, origem: r.id, nota: `Para: ${r.nome}` }); mudou(); toast('Adicionado às Compras'); return; }
+  const pix = e.target.closest('[data-pix]'); if (pix) { e.stopPropagation(); copiar(pix.dataset.pix, 'Pix copiado'); return; }
   const p = e.target.closest('[data-pessoa]'); if (p) { abrePessoa(pega(p.dataset.pessoa)); return; }
-  const pix = e.target.closest('[data-pix]'); if (pix) { e.stopPropagation(); copiar(pix.dataset.pix, 'Pix copiado'); }
 });
 
 // ------------------------------------------------------------ INÍCIO
@@ -134,38 +134,47 @@ DESENHA.inicio = function () {
   const insumos = rs.filter(insumoPendente);
   const dow = new Date().getDay();
   const vemHoje = daCasa('pessoa').filter((p) => p.papel === 'funcionario' && (p.dias || []).includes(dow));
-  const compras = daCasa('lista').filter((x) => x.lista === 'compras' && !x.feito).length;
   const afazeres = daCasa('lista').filter((x) => x.lista === 'afazeres' && !x.feito);
   const garantias = daCasa('item').filter((i) => i.garantia && diasAte(i.garantia) >= 0 && diasAte(i.garantia) <= 30);
   const manutAbertas = daCasa('manutencao').filter((m) => m.status !== 'resolvido').length;
   const nSemData = daCasa('rotina').filter(semData).length;
 
+  const compras = daCasa('lista').filter((x) => x.lista === 'compras' && !x.feito).sort((a, b) => (a.criado || 0) - (b.criado || 0));
+  const afazHoje = afazeres.filter((x) => x.prazo && diasAte(x.prazo) <= 0);
+  const outrosAfaz = afazeres.filter((x) => !afazHoje.includes(x));
+  const temHoje = atrasadas.length + vespera.length + deHoje.length + vemHoje.length + afazHoje.length;
   el.innerHTML = `<h1>${saudacao()}${CFG.nome ? ', ' + esc(CFG.nome) : ''}</h1>
   <p class="sub">${maiuscula(dataLonga(hoje))}</p>
-  <div class="grade">
-    <button class="cartao kpi ${atrasadas.length ? 'alerta' : 'bom'}" data-vai="agenda"><span class="num">${atrasadas.length}</span><span class="rot">${atrasadas.length === 1 ? 'rotina atrasada' : 'rotinas atrasadas'}</span></button>
-    <button class="cartao kpi" data-vai="agenda"><span class="num">${deHoje.length}</span><span class="rot">para hoje</span></button>
-    <button class="cartao kpi" data-vai="listas"><span class="num">${compras}</span><span class="rot">na lista de compras</span></button>
-    <button class="cartao kpi" data-vai="pessoas"><span class="num">${vemHoje.length}</span><span class="rot">${vemHoje.length ? 'vem hoje: ' + esc(vemHoje.map((p) => p.nome.split(' ')[0]).join(', ')) : 'funcionários hoje'}</span></button>
-  </div>
-  ${CFG.modo === 'github' && estadoPush() === 'inativo' && !lerPref('push-dispensado') ? `<div class="cartao" style="margin-top:14px"><div class="t" style="font-weight:600">Receber avisos no celular?</div>
+  ${CFG.modo === 'github' && estadoPush() === 'inativo' && !lerPref('push-dispensado') ? `<div class="cartao" style="margin-bottom:14px"><div class="t" style="font-weight:600">Receber avisos no celular?</div>
      <div class="botoes"><button class="botao principal" data-vai="ajustes">Ativar</button><button class="botao" id="push-dispensa">Agora não</button></div></div>` : ''}
-  ${nSemData ? `<button class="cartao modulo aviso-cartao" style="margin-top:14px" id="ir-sem-data"><div class="icone">${IC.agenda}</div><div><div class="t">${plural(nSemData, 'rotina sem data', 'rotinas sem data')}</div><div class="d">Diga quando é a próxima vez de cada uma (gás, piscina, dedetização…)</div></div><span class="seta">›</span></button>` : ''}
-  ${atrasadas.length ? `<div class="cartao atencao" style="margin-top:14px"><div class="rotulo">Atrasadas</div><div>${atrasadas.map((x) => linhaRotina(x, { feito: true, extra: ' · ' + quando(x.prox) })).join('')}</div></div>` : ''}
-  ${insumos.length ? `<div class="cartao aviso-cartao" style="margin-top:14px"><div class="rotulo">Comprar antes</div>
-     ${insumos.map(({ r, prox }) => `<div class="item"><div class="corpo"><div class="t">${esc(r.insumos)}</div><div class="meta">${esc(r.nome)} · ${quando(prox)}</div></div><button class="add-btn" data-insumo="${r.id}">+ Compras</button></div>`).join('')}</div>` : ''}
-  <h2>Hoje <a class="mais" data-vai="agenda">Agenda ›</a></h2>
-  <div class="cartao lista">
+  <h2 style="margin-top:4px">Hoje <a class="mais" data-vai="agenda">Agenda ›</a></h2>
+  <div class="cartao lista hoje-cartao">
+    ${vemHoje.map((p) => `<button class="item toca" data-pessoa="${p.id}"><div class="corpo"><div class="t">${bolinha(p.nome)}${esc(p.nome.split(' ')[0])} vem hoje</div><div class="meta">${esc([p.funcao, textoHorario(p)].filter(Boolean).join(' · '))}</div></div>${p.pix ? `<span class="botao peq" data-pix="${esc(p.pix)}">${IC.copiar} Pix</span>` : '<span class="seta">›</span>'}</button>`).join('')}
+    ${atrasadas.map((x) => linhaRotina(x, { feito: true, extra: ' · <b style="color:var(--vermelho)">' + quando(x.prox).toLowerCase() + '</b>' })).join('')}
     ${vespera.map((x) => linhaRotina(x, { titulo: 'Hoje à noite: ' + x.r.nome, extra: ' · coleta amanhã', semRec: true })).join('')}
     ${deHoje.map((x) => linhaRotina(x, { feito: true })).join('')}
-    ${vemHoje.map((p) => `<button class="item toca" data-pessoa="${p.id}"><div class="corpo"><div class="t">${esc(p.nome)} vem hoje</div><div class="meta">${esc([p.funcao, textoHorario(p)].filter(Boolean).join(' · '))}</div></div><span class="seta">›</span></button>`).join('')}
-    ${!vespera.length && !deHoje.length && !vemHoje.length ? '<div class="vazio">Nada marcado para hoje</div>' : ''}
+    ${afazHoje.map(linhaLista).join('')}
+    ${!temHoje ? '<div class="vazio">Nada marcado para hoje</div>' : ''}
   </div>
-  ${afazeres.length ? `<h2>Afazeres <a class="mais" data-vai="listas" onclick="ABA_LISTA='afazeres'">Ver ›</a></h2><div class="cartao lista">${afazeres.slice(0, 5).map(linhaLista).join('')}</div>` : ''}
-  <h2>Próximos 7 dias</h2>
-  <div class="cartao lista">${semana.map((x) => linhaRotina(x)).join('') || '<div class="vazio">Nada nos próximos dias</div>'}</div>
+  ${nSemData ? `<button class="cartao modulo aviso-cartao" style="margin-top:10px" id="ir-sem-data"><div class="icone">${IC.agenda}</div><div><div class="t">${plural(nSemData, 'rotina sem data', 'rotinas sem data')}</div><div class="d">Toque para dizer quando é a próxima</div></div><span class="seta">›</span></button>` : ''}
+  <h2>Compras${compras.length ? ` (${compras.length})` : ''} <a class="mais" data-vai="listas" onclick="ABA_LISTA='compras'">Lista ›</a></h2>
+  <div class="cartao lista">
+    <form class="add-rapido" id="add-inicio" style="margin:0 0 4px"><input id="add-inicio-txt" placeholder="Adicionar às compras" enterkeyhint="done" autocomplete="off"><button>+</button></form>
+    ${insumos.map(({ r, prox }) => `<div class="item"><div class="corpo"><div class="t">${esc(r.insumos)}</div><div class="meta">para ${esc(r.nome.toLowerCase())} · ${quando(prox).toLowerCase()}</div></div><button class="add-btn" data-insumo="${r.id}">+ Compras</button></div>`).join('')}
+    ${compras.slice(0, 6).map(linhaLista).join('')}
+    ${compras.length > 6 ? `<button class="item toca" data-vai="listas" onclick="ABA_LISTA='compras'"><div class="corpo"><div class="meta">e mais ${compras.length - 6}…</div></div></button>` : ''}
+    ${!compras.length && !insumos.length ? '<div class="vazio" style="padding:10px">Lista vazia</div>' : ''}
+  </div>
+  ${comodos().length ? `<h2>Cômodos <a class="mais" data-vai="casas">Todos ›</a></h2>${cartoesComodos()}` : ''}
+  <h2>Próximos dias</h2>
+  <div class="cartao lista">${semana.slice(0, 6).map((x) => linhaRotina(x)).join('') || '<div class="vazio">Nada nos próximos dias</div>'}</div>
+  ${outrosAfaz.length ? `<h2>Afazeres <a class="mais" data-vai="listas" onclick="ABA_LISTA='afazeres'">Ver ›</a></h2><div class="cartao lista">${outrosAfaz.slice(0, 4).map(linhaLista).join('')}</div>` : ''}
   ${garantias.length ? `<h2>Garantias vencendo</h2><div class="cartao lista">${garantias.map((i) => `<button class="item toca" data-item="${i.id}"><div class="corpo"><div class="t">${esc(i.nome)}</div><div class="meta">Garantia até ${dataBR(i.garantia)}</div></div><span class="pilula a">${quando(i.garantia)}</span></button>`).join('')}</div>` : ''}
-  ${manutAbertas ? `<h2>Manutenções em aberto</h2><button class="cartao modulo" data-vai="manut"><div class="icone">${IC.ferramenta}</div><div><div class="t">${plural(manutAbertas, 'manutenção', 'manutenções')}</div><div class="d">Toque para ver</div></div><span class="seta">›</span></button>` : ''}`;
+  ${manutAbertas ? `<button class="cartao modulo" style="margin-top:14px" data-vai="manut"><div class="icone">${IC.ferramenta}</div><div><div class="t">${plural(manutAbertas, 'conserto em aberto', 'consertos em aberto')}</div><div class="d">Toque para ver</div></div><span class="seta">›</span></button>` : ''}`;
+  $('#add-inicio', el).addEventListener('submit', (e) => {
+    e.preventDefault(); const inp = $('#add-inicio-txt', el); const tx = inp.value.trim(); if (!tx) return;
+    novo('lista', { lista: 'compras', texto: tx, feito: false }); inp.value = ''; mudou(); toast('Na lista');
+  });
   ligaLinhasLista(el);
   $('#ir-sem-data', el)?.addEventListener('click', formDatas);
   $('#push-dispensa', el)?.addEventListener('click', () => { gravarPref('push-dispensado', '1'); DESENHA.inicio(); toast('Dá para ativar depois em Mais › Ajustes'); });
