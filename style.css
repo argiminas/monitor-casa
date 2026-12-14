@@ -312,3 +312,10 @@ input.sw:checked, .f input.sw:checked { background: var(--cor) radial-gradient(c
 .comodo-card.v { border-color: var(--vermelho); } .comodo-card.v .st::before { background: var(--vermelho); } .comodo-card.v .st { color: var(--vermelho); }
 .comodo-card:active { transform: scale(.97); }
 .hoje-cartao .item .t .quem { margin-right: 6px; }
+
+/* v13: ligações entre as coisas */
+.lk { background: none; border: 0; padding: 0; color: var(--cor); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.ic-mini svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; color: var(--cor); }
+.ic-linha { display: flex; width: 34px; height: 34px; border-radius: 10px; background: var(--cinza-cl); align-items: center; justify-content: center; flex-shrink: 0; color: var(--cor); }
+.ic-linha svg { width: 18px; height: 18px; }
+.cal .pts i.m { background: var(--ambar); }

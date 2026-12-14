@@ -130,11 +130,15 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-it
 function abreItem(i) {
   if (!i) return;
   const rots = daCasa('rotina').filter((r) => r.item === i.id);
-  const hist = [...daCasa('historico').filter((h) => h.item === i.id), ...daCasa('manutencao').filter((m) => m.item === i.id).map((m) => ({ ...m, titulo: m.titulo, data: m.data, manut: true }))]
+  const abertos = daCasa('manutencao').filter((m) => m.item === i.id && m.status !== 'resolvido');
+  const hist = [...daCasa('historico').filter((h) => h.item === i.id), ...daCasa('manutencao').filter((m) => m.item === i.id && m.status === 'resolvido').map((m) => ({ ...m, manut: true }))]
     .sort((a, b) => (b.data || '').localeCompare(a.data || ''));
-  const corpo = abreFolha(i.nome, esc([i.marca, nomeComodo(i.comodo)].filter(Boolean).join(' · ')), `
+  const apps = daCasa('automacao').filter((a) => a.item === i.id), cmds = daCasa('comando').filter((c) => c.item === i.id);
+  const segs = daCasa('seguranca').filter((d) => d.item === i.id);
+  const corpo = abreFolha(i.nome, esc([i.marca, i.modelo].filter(Boolean).join(' · ')), `
     ${htmlAnexosVer(i.fotos)}
     <div class="campos">
+      ${i.comodo && pega(i.comodo) ? campo('Cômodo', lk('data-comodo', i.comodo, nomeComodo(i.comodo))) : ''}
       ${campo('Marca', esc(i.marca))}${campo('Modelo', esc(i.modelo))}${campo('Nº de série', i.serie ? `<span class="segredo">${esc(i.serie)}</span>` : '', true)}
       ${campo('Comprado em', dataBR(i.compra))}${campo('Instalado em', dataBR(i.instalacao))}${campo('Instalado por', esc(i.instaladoPor))}
       ${campo('Garantia até', i.garantia ? dataBR(i.garantia) + (diasAte(i.garantia) < 0 ? ' (vencida)' : '') : '')}${campo('Valor', i.valor ? reais(i.valor) : '')}
@@ -144,10 +148,13 @@ function abreItem(i) {
     <div class="botoes">
       <button class="botao" id="i-editar">Editar</button>
       ${i.serie ? `<button class="botao" id="i-copiar">${IC.copiar} Copiar série</button>` : ''}
-      <button class="botao" id="i-manut">${IC.ferramenta} Registrar manutenção</button>
+      <button class="botao" id="i-manut">${IC.ferramenta} Conserto</button>
       <button class="botao" id="i-rotina">${IC.agenda} Criar rotina</button>
     </div>
-    ${rots.length ? `<h2>Rotinas deste item</h2><div class="cartao lista">${rots.map((r) => linhaRotina({ r, prox: proxima(r) })).join('')}</div>` : ''}
+    ${apps.length || cmds.length ? `<h2>Controlar</h2><div class="cmds">${apps.map((a) => `<button class="cmd" data-app-abre="${a.id}">${IC.externo}<span>${esc(a.nome)}</span></button>`).join('')}${cmds.map((c) => `<button class="cmd" data-cmd-roda="${c.id}">${IC.raio}<span>${esc(c.nome)}</span></button>`).join('')}</div>` : ''}
+    ${abertos.length ? `<h2>Consertos em aberto</h2><div class="cartao lista">${abertos.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : ''}
+    ${segs.length ? `<h2>Segurança</h2><div class="cartao lista">${segs.map((d) => `<button class="item toca" data-seg-abre="${d.id}"><div class="corpo"><div class="t">${esc(d.nome)}</div></div><span class="seta">›</span></button>`).join('')}</div>` : ''}
+    ${rots.length ? `<h2>Rotinas deste aparelho</h2><div class="cartao lista">${rots.map((r) => linhaRotina({ r, prox: proxima(r) })).join('')}</div>` : ''}
     <h2>Histórico</h2><div class="cartao lista">${hist.map((h) => h.manut ? linhaManut(h) : linhaHistorico(h)).join('') || '<div class="vazio">Nada registrado ainda</div>'}</div>`);
   ligaAnexosVer(corpo, i.fotos || [], 'f');
   ligaAnexosVer(corpo, i.manuais || [], 'm');
@@ -155,7 +162,8 @@ function abreItem(i) {
   $('#i-copiar', corpo)?.addEventListener('click', () => copiar(i.serie, 'Número de série copiado'));
   $('#i-manut', corpo).addEventListener('click', () => formManut(null, { item: i.id, comodo: i.comodo, titulo: i.nome + ': ' }));
   $('#i-rotina', corpo).addEventListener('click', () => { fechaFolha(); setTimeout(() => { formRotina(null); const s = $('#folha [data-k="item"]'); if (s) s.value = i.id; const c = $('#folha [data-k="comodo"]'); if (c) c.value = i.comodo || ''; }, 50); });
-  ligaHistorico(corpo); ligaManut(corpo);
+  ligaHistorico(corpo);
+  $$('[data-seg-abre]', corpo).forEach((b) => b.addEventListener('click', () => formSeg(pega(b.dataset.segAbre))));
 }
 function formItem(i, pre = {}) {
   const novoI = !i;
@@ -178,9 +186,69 @@ let ABA_MANUT = 'abertas', BUSCA_HIST = '';
 const STATUS = [['aberto', 'Aberto'], ['agendado', 'Agendado'], ['resolvido', 'Resolvido']];
 function linhaManut(m) {
   const st = { aberto: '<span class="pilula v">aberto</span>', agendado: '<span class="pilula a">agendado</span>', resolvido: '<span class="pilula g">resolvido</span>' }[m.status || 'aberto'];
-  return `<button class="item toca" data-manut="${m.id}"><div class="corpo"><div class="t">${esc(m.titulo)}</div><div class="meta">${esc([dataBR(m.data), nomeComodo(m.comodo), pega(m.prestador)?.nome, m.custo ? reais(m.custo) : ''].filter(Boolean).join(' · '))}</div></div>${st}</button>`;
+  return `<button class="item toca" data-manut="${m.id}"><div class="corpo"><div class="t">${esc(m.titulo)}</div><div class="meta">${esc([m.status === 'agendado' ? '' : dataBR(m.data), pega(m.item)?.nome, nomeComodo(m.comodo), pega(m.prestador)?.nome, m.custo ? reais(m.custo) : ''].filter(Boolean).join(' · '))}</div></div>${m.status === 'agendado' && m.data ? pilulaQuando(m.data, {}) : st}</button>`;
 }
-function ligaManut(el) { $$('[data-manut]', el).forEach((b) => b.addEventListener('click', () => formManut(pega(b.dataset.manut)))); }
+function ligaManut() {} // os toques em [data-manut] são tratados lá embaixo, para valer em qualquer tela
+const consertosAgendados = () => daCasa('manutencao').filter((m) => m.status === 'agendado' && m.data);
+function linhaConserto(m) {
+  const n = diasAte(m.data);
+  const meta = ['Conserto', pega(m.item)?.nome, nomeComodo(m.comodo), pega(m.prestador)?.nome].filter(Boolean).join(' · ');
+  const dir = n <= 0 ? `<button class="feito-btn" data-resolver="${m.id}">Resolvido</button>` : pilulaQuando(m.data, {});
+  return `<div class="item"><button class="corpo toca" data-manut="${m.id}" style="text-align:left"><div class="t"><span class="ic-mini">${IC.ferramenta}</span>${esc(m.titulo)}</div><div class="meta">${esc(meta)}${n < 0 ? ' · <b style="color:var(--vermelho)">' + quando(m.data).toLowerCase() + '</b>' : ''}</div></button>${dir}</div>`;
+}
+const lk = (attr, id, nome) => `<button class="lk" ${attr}="${id}">${esc(nome)} ›</button>`;
+function abreManut(m) {
+  if (!m) return;
+  const it = pega(m.item), pr = pega(m.prestador);
+  const st = { aberto: 'Em aberto', agendado: 'Agendado', resolvido: 'Resolvido' }[m.status || 'aberto'];
+  const corpo = abreFolha(m.titulo, esc(st + (m.status === 'agendado' && m.data ? ' · ' + quando(m.data).toLowerCase() : '')), `
+    ${htmlAnexosVer(m.fotos)}
+    <div class="campos">
+      ${campo(m.status === 'agendado' ? 'Agendado para' : m.status === 'resolvido' ? 'Resolvido em' : 'Desde', m.data ? dataBR(m.data) : '')}
+      ${campo('Custo', m.custo ? reais(m.custo) : '')}
+      ${it ? campo('Aparelho', lk('data-item', it.id, it.nome), true) : ''}
+      ${m.comodo && pega(m.comodo) ? campo('Cômodo', lk('data-comodo', m.comodo, nomeComodo(m.comodo))) : ''}
+      ${pr ? campo('Quem', lk('data-pessoa', pr.id, pr.nome)) : ''}
+      ${campo('Detalhes', esc(m.nota), true)}
+    </div>
+    <div class="botoes">
+      ${m.status !== 'resolvido' ? `<button class="botao principal" id="m-resolver">Resolvido</button><button class="botao" id="m-agendar">${IC.agenda} ${m.status === 'agendado' ? 'Mudar data' : 'Agendar'}</button>` : ''}
+      ${m.status === 'agendado' && m.data ? `<button class="botao" id="m-cal">${IC.calendario} Calendário</button>` : ''}
+      <button class="botao" id="m-editar">Editar</button>
+    </div>`);
+  ligaAnexosVer(corpo, m.fotos || [], 'f');
+  $('#m-resolver', corpo)?.addEventListener('click', () => resolveManut(m));
+  $('#m-agendar', corpo)?.addEventListener('click', () => agendaManut(m));
+  $('#m-cal', corpo)?.addEventListener('click', () => exportaCalendario([m]));
+  $('#m-editar', corpo).addEventListener('click', () => formManut(m));
+}
+const opPessoas = () => [['', '—'], ...daCasa('pessoa').map((p) => [p.id, p.nome])];
+function agendaManut(m) {
+  formulario('Agendar conserto', [{ k: 'data', r: 'Dia', t: 'data', obrig: true }, { k: 'prestador', r: 'Quem vai fazer', t: 'select', op: opPessoas }],
+    { data: m.status === 'agendado' ? m.data : '', prestador: m.prestador || '' },
+    (v) => { if (!v.data) { toast('Escolha o dia'); return false; } Object.assign(m, v, { status: 'agendado' }); salva(m); toast('Na agenda'); }, { meta: esc(m.titulo), rotuloSalvar: 'Agendar' });
+}
+function resolveManut(m) {
+  formulario('Conserto resolvido', [
+    { k: 'data', r: 'Quando', t: 'data' }, { k: 'prestador', r: 'Quem fez', t: 'select', op: opPessoas },
+    { k: 'custo', r: 'Custo', t: 'dinheiro', dica: 'Vai para Finanças' }, { k: 'nota', r: 'Detalhes', t: 'area' },
+  ], { data: hojeIso(), prestador: m.prestador || '', custo: m.custo || '', nota: m.nota || '' },
+  (v) => { Object.assign(m, v, { status: 'resolvido' }); gravaManut(m); toast('Resolvido'); }, { meta: esc(m.titulo), rotuloSalvar: 'Resolvido' });
+}
+function gravaManut(m) {
+  if (m.status === 'resolvido' && m.custo > 0) {
+    const g = daCasa('gasto').find((x) => x.origem === m.id);
+    if (g) { g.valor = m.custo; g.data = m.data; g.descricao = m.titulo; salva(g, true); }
+    else novo('gasto', { data: m.data || hojeIso(), descricao: m.titulo, categoria: 'Manutenção', valor: m.custo, pagoPor: CFG.nome, origem: m.id });
+  }
+  salva(m);
+}
+document.addEventListener('click', (e) => {
+  const r = e.target.closest('[data-resolver]'); if (r) { resolveManut(pega(r.dataset.resolver)); return; }
+  const b = e.target.closest('[data-manut]'); if (b) { abreManut(pega(b.dataset.manut)); return; }
+  const a = e.target.closest('[data-app-abre]'); if (a) { abrirApp(pega(a.dataset.appAbre)); return; }
+  const c = e.target.closest('[data-cmd-roda]'); if (c) { const x = pega(c.dataset.cmdRoda); location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(x.atalho || x.nome); }
+});
 DESENHA.manut = function () {
   const el = $('#t-manut');
   const ms = daCasa('manutencao');
@@ -205,24 +273,19 @@ DESENHA.manut = function () {
 };
 function formManut(m, pre = {}) {
   const nova = !m;
-  formulario(nova ? 'Nova manutenção' : 'Manutenção', [
+  formulario(nova ? 'Novo conserto' : 'Conserto', [
     { k: 'titulo', r: 'O que aconteceu / o que fazer', t: 'texto', obrig: true, inteiro: true },
     { k: 'status', r: 'Situação', t: 'select', op: STATUS },
-    { k: 'data', r: 'Data', t: 'data' },
-    { k: 'item', r: 'Item', t: 'select', op: () => [['', '—'], ...daCasa('item').map((i) => [i.id, i.nome])] },
+    { k: 'data', r: 'Data (ou dia agendado)', t: 'data' },
+    { k: 'item', r: 'Aparelho', t: 'select', op: () => [['', '—'], ...daCasa('item').map((i) => [i.id, i.nome])] },
     { k: 'comodo', r: 'Cômodo', t: 'select', op: opComodos },
-    { k: 'prestador', r: 'Quem vai fazer / fez', t: 'select', op: () => [['', '—'], ...daCasa('pessoa').map((p) => [p.id, p.nome])] },
+    { k: 'prestador', r: 'Quem vai fazer / fez', t: 'select', op: opPessoas },
     { k: 'custo', r: 'Custo', t: 'dinheiro', dica: 'Ao marcar como resolvido, o custo vai para Finanças' },
     { k: 'nota', r: 'Detalhes', t: 'area' },
     { k: 'fotos', r: 'Fotos (antes e depois)', t: 'fotos' },
   ], m || { status: 'aberto', data: hojeIso(), ...pre }, (v) => {
     if (nova) m = novo('manutencao', v); else Object.assign(m, v);
-    if (m.status === 'resolvido' && m.custo > 0) {
-      const g = daCasa('gasto').find((x) => x.origem === m.id);
-      if (g) { g.valor = m.custo; g.data = m.data; g.descricao = m.titulo; salva(g, true); }
-      else novo('gasto', { data: m.data || hojeIso(), descricao: m.titulo, categoria: 'Manutenção', valor: m.custo, pagoPor: CFG.nome, origem: m.id });
-    }
-    salva(m);
+    gravaManut(m);
   }, nova ? {} : { aoApagar: () => apaga(m) });
 }
 
@@ -457,7 +520,7 @@ function catalogoApps() {
 function formAutom(a) {
   formulario(a.nome, [
     { k: 'nome', r: 'Nome', t: 'texto', obrig: true }, { k: 'desc', r: 'O que controla', t: 'texto', ph: 'Ex.: ar da sala, geladeira' },
-    { k: 'comodo', r: 'Cômodo', t: 'select', op: opComodos },
+    { k: 'comodo', r: 'Cômodo', t: 'select', op: opComodos }, { k: 'item', r: 'Aparelho', t: 'select', op: () => [['', '—'], ...daCasa('item').map((i) => [i.id, i.nome])] },
     { k: 'url', r: 'Link para abrir (opcional)', t: 'texto', inteiro: true },
   ], a, (v) => { Object.assign(a, v); salva(a, true); mudou(); }, { aoApagar: () => apaga(a) });
 }
@@ -465,7 +528,7 @@ function formComando(c) {
   formulario(c ? 'Comando' : 'Novo comando', [
     { k: 'nome', r: 'Nome do botão', t: 'texto', obrig: true, ph: 'Ex.: Ligar ar da sala' },
     { k: 'atalho', r: 'Nome do Atalho no iPhone', t: 'texto', ph: 'Igual ao nome do botão', dica: 'Crie antes no app Atalhos.' },
-    { k: 'comodo', r: 'Cômodo', t: 'select', op: opComodos },
+    { k: 'comodo', r: 'Cômodo', t: 'select', op: opComodos }, { k: 'item', r: 'Aparelho', t: 'select', op: () => [['', '—'], ...daCasa('item').map((i) => [i.id, i.nome])] },
   ], c || {}, (v) => { if (c) { Object.assign(c, v); salva(c, true); } else novo('comando', { ...v, ordem: daCasa('comando').length }); mudou(); }, c ? { aoApagar: () => apaga(c) } : {});
 }
 
@@ -490,7 +553,7 @@ function formSeg(d) {
     { k: 'marca', r: 'Marca / modelo', t: 'texto' },
     { k: 'app', r: 'App que usa', t: 'texto' }, { k: 'url', r: 'Link do app', t: 'texto' },
     { k: 'empresa', r: 'Empresa de monitoramento / contato', t: 'texto', inteiro: true },
-    { k: 'item', r: 'Item no inventário', t: 'select', op: () => [['', '—'], ...daCasa('item').map((i) => [i.id, i.nome])] },
+    { k: 'item', r: 'Aparelho', t: 'select', op: () => [['', '—'], ...daCasa('item').map((i) => [i.id, i.nome])] },
     { k: 'nota', r: 'Notas (senhas, zonas, códigos)', t: 'area' },
   ], d || { tipoDisp: 'camera' }, (v) => { if (d) { Object.assign(d, v); salva(d, true); } else novo('seguranca', v); mudou(); }, d ? { aoApagar: () => apaga(d) } : {});
 }
@@ -799,6 +862,7 @@ async function escolheAparelhosHA() {
 // ------------------------------------------------------------ CÔMODO (tudo de um cômodo numa tela só)
 let COMODO = ''; let VOLTA_COMODO = 'casas';
 function abreComodo(id, de) {
+  fechaFolha();
   COMODO = id; VOLTA_COMODO = de || telaAtual || 'casas';
   RAIZ.comodo = RAIZ[VOLTA_COMODO] || VOLTA_COMODO;
   vai('comodo');
@@ -836,32 +900,32 @@ DESENHA.comodo = function () {
   };
   const rsOrd = R.rs.slice().sort((a, b) => (a.prox || '9999').localeCompare(b.prox || '9999'));
   el.innerHTML = `<button class="voltar" id="cm-voltar">‹ Voltar</button>
-    <div class="titulo-linha"><h1>${esc(c.nome)}</h1><button class="botao peq" id="cm-editar">Editar</button></div>
-    <div class="chips" style="margin-bottom:6px">
-      <button class="chip" id="cm-add-item">+ Aparelho</button><button class="chip" id="cm-add-manut">+ Conserto</button>
-      <button class="chip" id="cm-add-rot">+ Rotina</button><button class="chip" id="cm-add-limp">+ Limpeza</button><button class="chip" id="cm-add-falta">+ Falta</button>
-    </div>
+    <div class="titulo-linha"><h1>${esc(c.nome)}</h1><button class="mais-btn" id="cm-novo" aria-label="Adicionar">+</button></div>
+    <p class="sub">${esc(R.status === 'em dia' ? 'Tudo em dia' : maiuscula(R.status))}</p>
     ${sec('Rotinas', rsOrd.length ? `<div class="cartao lista">${rsOrd.map((x) => linhaRotina(x, { feito: x.prox && diasAte(x.prox) <= 0 })).join('')}</div>` : '')}
-    ${sec('Consertos em aberto', R.manutAb.length ? `<div class="cartao lista">${R.manutAb.map(linhaManut).join('')}</div>` : '')}
+    ${sec('Consertos em aberto', R.manutAb.length ? `<div class="cartao lista">${R.manutAb.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : '')}
     ${sec('Aparelhos e manuais', R.itens.length ? `<div class="cartao lista">${R.itens.map(itemLinha).join('')}</div>` : '')}
-    ${sec('Automação', R.apps.length || R.cmds.length ? `${R.apps.length ? `<div class="grade-apps">${R.apps.map((a) => `<button class="app" data-abre-app="${a.id}">${iconeApp(a)}<span>${esc(a.nome)}</span></button>`).join('')}</div>` : ''}
-      ${R.cmds.length ? `<div class="cmds">${R.cmds.map((x) => `<button class="cmd" data-cmd="${x.id}">${IC.raio}<span>${esc(x.nome)}</span></button>`).join('')}</div>` : ''}` : '')}
+    ${sec('Automação', R.apps.length || R.cmds.length ? `<div class="cartao">${R.apps.length ? `<div class="grade-apps">${R.apps.map((a) => `<button class="app" data-app-abre="${a.id}">${iconeApp(a)}<span>${esc(a.nome)}</span></button>`).join('')}</div>` : ''}
+      ${R.cmds.length ? `<div class="cmds">${R.cmds.map((x) => `<button class="cmd" data-cmd-roda="${x.id}">${IC.raio}<span>${esc(x.nome)}</span></button>`).join('')}</div>` : ''}</div>` : '')}
     ${sec('Segurança', R.seg.length ? `<div class="cartao lista">${R.seg.map((d) => `<button class="item toca" data-seg="${d.id}"><div class="corpo"><div class="t">${esc(d.nome)}</div><div class="meta">${esc([d.marca, d.app].filter(Boolean).join(' · '))}</div></div><span class="seta">›</span></button>`).join('')}</div>` : '')}
     ${sec('Limpeza', R.limp.length ? `<div class="cartao lista">${R.limp.map((t) => `<div class="item"><button class="marcar ${tarefaVence(t) ? '' : 'on'}" data-limp-feita="${t.id}" aria-label="Feito"></button><button class="corpo toca" data-limp="${t.id}" style="text-align:left"><div class="t">${esc(t.texto)}</div><div class="meta">a cada ${plural(t.cada || 7, 'dia', 'dias')}${t.ultima ? ' · feito ' + quando(t.ultima).toLowerCase() : ''}</div></button></div>`).join('')}</div>` : '')}
     ${sec('Falta / afazeres', R.lista.length ? `<div class="cartao lista">${R.lista.map(linhaLista).join('')}</div>` : '')}
     ${sec('Histórico', R.hist.length || R.manut.length > R.manutAb.length ? `<div class="cartao lista">${[...R.hist.map((h) => ({ d: h.data, t: h.titulo, m: [h.quem, h.custo ? reais(h.custo) : ''].filter(Boolean).join(' · ') })), ...R.manut.filter((m) => m.status === 'resolvido').map((m) => ({ d: m.data, t: m.titulo, m: 'conserto' }))]
       .sort((a, b) => (b.d || '').localeCompare(a.d || '')).slice(0, 8).map((h) => `<div class="item"><div class="corpo"><div class="t">${esc(h.t)}</div><div class="meta">${esc([dataBR(h.d), h.m].filter(Boolean).join(' · '))}</div></div></div>`).join('')}</div>` : '')}
-    ${!R.rs.length && !R.itens.length && !R.limp.length && !R.manut.length && !R.apps.length && !R.seg.length ? '<div class="vazio">Nada ligado a este cômodo ainda. Use os botões acima.</div>' : ''}`;
+    ${!R.rs.length && !R.itens.length && !R.limp.length && !R.manut.length && !R.apps.length && !R.seg.length ? '<div class="vazio">Nada ligado a este cômodo ainda. Toque em +</div>' : ''}
+    <div class="botoes"><button class="botao largo" id="cm-editar">Renomear ou apagar cômodo</button></div>`;
   ligaMinis(el); ligaLinhasLista(el); ligaManut(el);
   $('#cm-voltar', el).addEventListener('click', () => vai(VOLTA_COMODO));
   $('#cm-editar', el).addEventListener('click', () => formulario('Cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], c, (v) => { Object.assign(c, v); salva(c); }, { aoApagar: () => apaga(c) }));
-  $('#cm-add-item', el).addEventListener('click', () => formItem(null, { comodo: c.id }));
-  $('#cm-add-manut', el).addEventListener('click', () => formManut(null, { comodo: c.id }));
-  $('#cm-add-rot', el).addEventListener('click', () => { formRotina(null); const s = $('#folha [data-k="comodo"]'); if (s) (s.matches('select') ? s : s.querySelector('select')).value = c.id; });
-  $('#cm-add-limp', el).addEventListener('click', () => formLimpeza(null, { comodo: c.id }));
-  $('#cm-add-falta', el).addEventListener('click', () => formulario('Falta na casa', [{ k: 'texto', r: 'O quê', t: 'texto', obrig: true, inteiro: true }, { k: 'lista', r: 'Lista', t: 'select', op: LISTAS }], { lista: 'falta' }, (v) => { novo('lista', { ...v, comodo: c.id, feito: false }); mudou(); }));
-  $$('[data-abre-app]', el).forEach((b) => b.addEventListener('click', () => abrirApp(pega(b.dataset.abreApp))));
-  $$('[data-cmd]', el).forEach((b) => b.addEventListener('click', () => { const x = pega(b.dataset.cmd); location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(x.atalho || x.nome); }));
+  $('#cm-novo', el).addEventListener('click', () => {
+    const ops = [['item', IC.caixa, 'Aparelho ou manual', () => formItem(null, { comodo: c.id })],
+      ['manut', IC.ferramenta, 'Conserto', () => formManut(null, { comodo: c.id })],
+      ['rot', IC.agenda, 'Rotina', () => { formRotina(null); const s = $('#folha [data-k="comodo"]'); if (s) (s.matches('select') ? s : s.querySelector('select')).value = c.id; }],
+      ['limp', IC.vassoura, 'Limpeza', () => formLimpeza(null, { comodo: c.id })],
+      ['falta', IC.arquivo, 'Falta ou afazer', () => formulario('Falta na casa', [{ k: 'texto', r: 'O quê', t: 'texto', obrig: true, inteiro: true }, { k: 'lista', r: 'Lista', t: 'select', op: LISTAS }], { lista: 'falta' }, (v) => { novo('lista', { ...v, comodo: c.id, feito: false }); mudou(); })]];
+    const f = abreFolha('Adicionar', esc(c.nome), `<div class="cartao lista">${ops.map(([k, ic, tx]) => `<button class="item toca" data-add="${k}"><span class="ic-linha">${ic}</span><div class="corpo"><div class="t">${tx}</div></div><span class="seta">›</span></button>`).join('')}</div>`);
+    $$('[data-add]', f).forEach((b) => b.addEventListener('click', () => { const op = ops.find((o) => o[0] === b.dataset.add); fechaFolha(); setTimeout(op[3], 60); }));
+  });
   $$('[data-seg]', el).forEach((b) => b.addEventListener('click', () => formSeg(pega(b.dataset.seg))));
   $$('[data-limp]', el).forEach((b) => b.addEventListener('click', () => formLimpeza(pega(b.dataset.limp))));
   $$('[data-limp-feita]', el).forEach((b) => b.addEventListener('click', () => { const t = pega(b.dataset.limpFeita); if (tarefaVence(t)) { t.antes = t.ultima || ''; t.ultima = hojeIso(); } else if (feitaHoje(t)) { t.ultima = t.antes || ''; delete t.antes; } salva(t); }));

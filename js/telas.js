@@ -142,7 +142,8 @@ DESENHA.inicio = function () {
   const compras = daCasa('lista').filter((x) => x.lista === 'compras' && !x.feito).sort((a, b) => (a.criado || 0) - (b.criado || 0));
   const afazHoje = afazeres.filter((x) => x.prazo && diasAte(x.prazo) <= 0);
   const outrosAfaz = afazeres.filter((x) => !afazHoje.includes(x));
-  const temHoje = atrasadas.length + vespera.length + deHoje.length + vemHoje.length + afazHoje.length;
+  const consHoje = consertosAgendados().filter((m) => diasAte(m.data) <= 0).sort((a, b) => a.data.localeCompare(b.data));
+  const temHoje = atrasadas.length + vespera.length + deHoje.length + vemHoje.length + afazHoje.length + consHoje.length;
   el.innerHTML = `<h1>${saudacao()}${CFG.nome ? ', ' + esc(CFG.nome) : ''}</h1>
   <p class="sub">${maiuscula(dataLonga(hoje))}</p>
   ${CFG.modo === 'github' && estadoPush() === 'inativo' && !lerPref('push-dispensado') ? `<div class="cartao" style="margin-bottom:14px"><div class="t" style="font-weight:600">Receber avisos no celular?</div>
@@ -153,28 +154,20 @@ DESENHA.inicio = function () {
     ${atrasadas.map((x) => linhaRotina(x, { feito: true, extra: ' · <b style="color:var(--vermelho)">' + quando(x.prox).toLowerCase() + '</b>' })).join('')}
     ${vespera.map((x) => linhaRotina(x, { titulo: 'Hoje à noite: ' + x.r.nome, extra: ' · coleta amanhã', semRec: true })).join('')}
     ${deHoje.map((x) => linhaRotina(x, { feito: true })).join('')}
+    ${consHoje.map(linhaConserto).join('')}
     ${afazHoje.map(linhaLista).join('')}
     ${!temHoje ? '<div class="vazio">Nada marcado para hoje</div>' : ''}
   </div>
   ${nSemData ? `<button class="cartao modulo aviso-cartao" style="margin-top:10px" id="ir-sem-data"><div class="icone">${IC.agenda}</div><div><div class="t">${plural(nSemData, 'rotina sem data', 'rotinas sem data')}</div><div class="d">Toque para dizer quando é a próxima</div></div><span class="seta">›</span></button>` : ''}
-  <h2>Compras${compras.length ? ` (${compras.length})` : ''} <a class="mais" data-vai="listas" onclick="ABA_LISTA='compras'">Lista ›</a></h2>
-  <div class="cartao lista">
-    <form class="add-rapido" id="add-inicio" style="margin:0 0 4px"><input id="add-inicio-txt" placeholder="Adicionar às compras" enterkeyhint="done" autocomplete="off"><button>+</button></form>
-    ${insumos.map(({ r, prox }) => `<div class="item"><div class="corpo"><div class="t">${esc(r.insumos)}</div><div class="meta">para ${esc(r.nome.toLowerCase())} · ${quando(prox).toLowerCase()}</div></div><button class="add-btn" data-insumo="${r.id}">+ Compras</button></div>`).join('')}
-    ${compras.slice(0, 6).map(linhaLista).join('')}
-    ${compras.length > 6 ? `<button class="item toca" data-vai="listas" onclick="ABA_LISTA='compras'"><div class="corpo"><div class="meta">e mais ${compras.length - 6}…</div></div></button>` : ''}
-    ${!compras.length && !insumos.length ? '<div class="vazio" style="padding:10px">Lista vazia</div>' : ''}
-  </div>
+  <h2>Compras</h2>
+  <button class="cartao modulo" data-vai="listas" onclick="ABA_LISTA='compras'"><div class="icone">${IC_PRODUTOS}</div><div><div class="t">${compras.length ? plural(compras.length, 'item para comprar', 'itens para comprar') : 'Nada para comprar'}</div>${compras.length ? `<div class="d">${esc(compras.slice(0, 3).map((x) => x.texto).join(', '))}${compras.length > 3 ? '…' : ''}</div>` : ''}</div><span class="seta">›</span></button>
+  ${insumos.length ? `<div class="cartao aviso-cartao" style="margin-top:10px"><div class="rotulo">Comprar antes</div>${insumos.map(({ r, prox }) => `<div class="item"><div class="corpo"><div class="t">${esc(r.insumos)}</div><div class="meta">para ${esc(r.nome.toLowerCase())} · ${quando(prox).toLowerCase()}</div></div><button class="add-btn" data-insumo="${r.id}">+ Compras</button></div>`).join('')}</div>` : ''}
   ${comodos().length ? `<h2>Cômodos <a class="mais" data-vai="casas">Todos ›</a></h2>${cartoesComodos()}` : ''}
   <h2>Próximos dias</h2>
-  <div class="cartao lista">${semana.slice(0, 6).map((x) => linhaRotina(x)).join('') || '<div class="vazio">Nada nos próximos dias</div>'}</div>
+  <div class="cartao lista">${consertosAgendados().filter((m) => { const n = diasAte(m.data); return n >= 1 && n <= 7; }).map(linhaConserto).join('')}${semana.slice(0, 6).map((x) => linhaRotina(x)).join('')}${!semana.length && !consertosAgendados().some((m) => { const n = diasAte(m.data); return n >= 1 && n <= 7; }) ? '<div class="vazio">Nada nos próximos dias</div>' : ''}</div>
   ${outrosAfaz.length ? `<h2>Afazeres <a class="mais" data-vai="listas" onclick="ABA_LISTA='afazeres'">Ver ›</a></h2><div class="cartao lista">${outrosAfaz.slice(0, 4).map(linhaLista).join('')}</div>` : ''}
   ${garantias.length ? `<h2>Garantias vencendo</h2><div class="cartao lista">${garantias.map((i) => `<button class="item toca" data-item="${i.id}"><div class="corpo"><div class="t">${esc(i.nome)}</div><div class="meta">Garantia até ${dataBR(i.garantia)}</div></div><span class="pilula a">${quando(i.garantia)}</span></button>`).join('')}</div>` : ''}
-  ${manutAbertas ? `<button class="cartao modulo" style="margin-top:14px" data-vai="manut"><div class="icone">${IC.ferramenta}</div><div><div class="t">${plural(manutAbertas, 'conserto em aberto', 'consertos em aberto')}</div><div class="d">Toque para ver</div></div><span class="seta">›</span></button>` : ''}`;
-  $('#add-inicio', el).addEventListener('submit', (e) => {
-    e.preventDefault(); const inp = $('#add-inicio-txt', el); const tx = inp.value.trim(); if (!tx) return;
-    novo('lista', { lista: 'compras', texto: tx, feito: false }); inp.value = ''; mudou(); toast('Na lista');
-  });
+  ${manutAbertas > consHoje.length ? `<button class="cartao modulo" style="margin-top:14px" data-vai="manut"><div class="icone">${IC.ferramenta}</div><div><div class="t">${plural(manutAbertas, 'conserto em aberto', 'consertos em aberto')}</div><div class="d">Toque para ver</div></div><span class="seta">›</span></button>` : ''}`;
   ligaLinhasLista(el);
   $('#ir-sem-data', el)?.addEventListener('click', formDatas);
   $('#push-dispensa', el)?.addEventListener('click', () => { gravarPref('push-dispensado', '1'); DESENHA.inicio(); toast('Dá para ativar depois em Mais › Ajustes'); });
@@ -220,8 +213,9 @@ function abreRotina(r) {
       ${campo('Última vez', r.ultima ? dataBR(r.ultima) : 'ainda não')}
       ${campo('Responsável', esc(r.responsavel))}
       ${r.insumos ? campo('Comprar antes', `${esc(r.insumos)}${r.aviso ? ` <small>(aviso ${r.aviso} dias antes)</small>` : ''}`, true) : ''}
-      ${contato ? campo('Contato', `${esc(contato.nome)}${contato.telefone ? ' · ' + esc(contato.telefone) : ''}`, true) : ''}
-      ${item ? campo('Item', esc(item.nome), true) : ''}
+      ${contato ? campo('Contato', lk('data-pessoa', contato.id, contato.nome), true) : ''}
+      ${item ? campo('Aparelho', lk('data-item', item.id, item.nome), true) : ''}
+      ${r.comodo && pega(r.comodo) ? campo('Cômodo', lk('data-comodo', r.comodo, nomeComodo(r.comodo)), true) : ''}
       ${r.nota ? campo('Nota', esc(r.nota), true) : ''}
     </div>
     <div class="botoes">
@@ -291,6 +285,7 @@ function exportaCalendario(lista) {
   const BY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
   const evs = [];
   for (const r of lista) {
+    if (r.tipo === 'manutencao') { if (r.data) evs.push({ uid: r.id, data: r.data, titulo: 'Conserto: ' + r.titulo, descricao: [pega(r.prestador)?.nome, r.nota].filter(Boolean).join('\n'), antes: 0 }); continue; }
     const prox = proxima(r); if (!prox) continue;
     const rec = r.rec || {}; const n = rec.n || 1;
     const e = { uid: r.id, data: prox, titulo: r.nome, descricao: [r.insumos ? 'Comprar antes: ' + r.insumos : '', r.nota].filter(Boolean).join('\n'), antes: r.insumos && r.aviso ? r.aviso : 0, textoAntes: `Comprar ${r.insumos} (${r.nome})` };
@@ -303,7 +298,7 @@ function exportaCalendario(lista) {
     evs.push(e);
   }
   if (!evs.length) { toast('Nada para enviar (rotina pausada?)'); return; }
-  compartilhaArquivo(lista.length === 1 ? `${semAcento(lista[0].nome).replace(/[^a-z0-9]+/g, '-')}.ics` : 'monitor-casa-agenda.ics', 'text/calendar', montaIcs(evs));
+  compartilhaArquivo(lista.length === 1 ? `${semAcento(lista[0].nome || lista[0].titulo).replace(/[^a-z0-9]+/g, '-')}.ics` : 'monitor-casa-agenda.ics', 'text/calendar', montaIcs(evs));
 }
 
 // ------------------------------------------------------------ AGENDA
@@ -313,16 +308,18 @@ DESENHA.agenda = function () {
   const todas = rotinas();
   const cats = [...new Set(todas.map((x) => x.r.categoria).filter(Boolean))].sort((a, b) => CATEGORIAS.indexOf(a) - CATEGORIAS.indexOf(b));
   const filtra = (x) => (!AG.cat || x.r.categoria === AG.cat);
+  const cons = consertosAgendados(); if (cons.length) cats.push('Consertos');
+  const consF = !AG.cat || AG.cat === 'Consertos' ? cons : [];
   let corpo = '';
   if (AG.modo === 'lista') {
     const ativas = todas.filter((x) => x.prox && filtra(x)).sort((a, b) => a.prox.localeCompare(b.prox));
     const grupos = [['Atrasadas', (n) => n < 0], ['Hoje', (n) => n === 0], ['Próximos 7 dias', (n) => n >= 1 && n <= 7], ['Este mês', (n) => n > 7 && n <= 31], ['Mais para frente', (n) => n > 31]];
-    corpo = grupos.map(([t, f]) => { const g = ativas.filter((x) => f(diasAte(x.prox))); return g.length ? `<h2>${t}</h2><div class="cartao lista">${g.map((x) => linhaRotina(x, { feito: diasAte(x.prox) <= 0 })).join('')}</div>` : ''; }).join('');
+    corpo = grupos.map(([t, f]) => { const g = ativas.filter((x) => f(diasAte(x.prox))); const gc = consF.filter((m) => f(diasAte(m.data))); return g.length || gc.length ? `<h2>${t}</h2><div class="cartao lista">${gc.map(linhaConserto).join('')}${g.map((x) => linhaRotina(x, { feito: diasAte(x.prox) <= 0 })).join('')}</div>` : ''; }).join('');
     const sd = todas.filter((x) => semData(x.r) && filtra(x));
     if (sd.length) corpo = `<h2>Sem data <a class="mais" id="ag-datas">Definir datas ›</a></h2><div class="cartao lista">${sd.map((x) => linhaRotina(x)).join('')}</div>` + corpo;
     const paus = todas.filter((x) => !x.prox && !semData(x.r) && filtra(x));
     if (paus.length) corpo += `<h2>Pausadas ou concluídas</h2><div class="cartao lista">${paus.map((x) => linhaRotina(x)).join('')}</div>`;
-    if (!todas.length) corpo = '<div class="vazio">Nenhuma rotina. Toque em + para criar.</div>';
+    if (!todas.length && !cons.length) corpo = '<div class="vazio">Nenhuma rotina. Toque em + para criar.</div>';
   } else {
     const [a, m] = AG.mes.split('-').map(Number);
     const ini = `${AG.mes}-01`; const fimD = new Date(a, m, 0).getDate(); const fim = `${AG.mes}-${String(fimD).padStart(2, '0')}`;
@@ -331,15 +328,16 @@ DESENHA.agenda = function () {
       if (x.prox && x.prox < hojeIso() && x.prox >= ini) (porDia[x.prox] = porDia[x.prox] || []).push({ ...x, atrasada: true });
       ocorrencias(x.r, ini, fim).forEach((d) => (porDia[d] = porDia[d] || []).push(x));
     });
+    consF.filter((m) => m.data >= ini && m.data <= fim).forEach((m) => (porDia[m.data] = porDia[m.data] || []).push({ conserto: m, atrasada: m.data < hojeIso() }));
     const pad = new Date(a, m - 1, 1).getDay();
     corpo = `<div class="cartao"><div class="cal-cab"><button id="m-ant" aria-label="Mês anterior">‹</button><b>${MESES[m - 1]} ${a}</b><button id="m-prox" aria-label="Próximo mês">›</button></div>
       <div class="cal">${SEM_CURTA.map((s) => `<div class="sem">${s}</div>`).join('')}
       ${Array.from({ length: pad }, () => '<button class="fora"></button>').join('')}
       ${Array.from({ length: fimD }, (_, i) => { const d = `${AG.mes}-${String(i + 1).padStart(2, '0')}`; const l = porDia[d] || [];
-        return `<button data-dia="${d}" class="${d === hojeIso() ? 'hoje' : ''} ${d === AG.dia ? 'sel' : ''}">${i + 1}<span class="pts">${l.slice(0, 3).map((x) => `<i class="${x.atrasada ? 'v' : ''}"></i>`).join('')}</span></button>`; }).join('')}
+        return `<button data-dia="${d}" class="${d === hojeIso() ? 'hoje' : ''} ${d === AG.dia ? 'sel' : ''}">${i + 1}<span class="pts">${l.slice(0, 3).map((x) => `<i class="${x.atrasada ? 'v' : x.conserto ? 'm' : ''}"></i>`).join('')}</span></button>`; }).join('')}
       </div></div>
       <h2>${maiuscula(dataLonga(AG.dia))}</h2>
-      <div class="cartao lista">${(porDia[AG.dia] || []).map((x) => linhaRotina(x, { feito: AG.dia <= hojeIso() })).join('') || '<div class="vazio">Nada neste dia</div>'}</div>`;
+      <div class="cartao lista">${(porDia[AG.dia] || []).map((x) => x.conserto ? linhaConserto(x.conserto) : linhaRotina(x, { feito: AG.dia <= hojeIso() })).join('') || '<div class="vazio">Nada neste dia</div>'}</div>`;
   }
   el.innerHTML = `<div class="titulo-linha"><h1>Agenda</h1><button class="mais-btn" id="ag-nova" aria-label="Nova rotina">+</button></div>
     <div class="segm"><button data-modo="lista" class="${AG.modo === 'lista' ? 'on' : ''}">Lista</button><button data-modo="mes" class="${AG.modo === 'mes' ? 'on' : ''}">Mês</button></div>
@@ -354,7 +352,7 @@ DESENHA.agenda = function () {
   $$('[data-dia]', el).forEach((b) => b.addEventListener('click', () => { AG.dia = b.dataset.dia; DESENHA.agenda(); }));
   $('#m-ant', el)?.addEventListener('click', () => { AG.mes = somaMeses(AG.mes + '-01', -1).slice(0, 7); AG.dia = AG.mes + '-01'; DESENHA.agenda(); });
   $('#m-prox', el)?.addEventListener('click', () => { AG.mes = somaMeses(AG.mes + '-01', 1).slice(0, 7); AG.dia = AG.mes + '-01'; DESENHA.agenda(); });
-  $('#ag-cal').addEventListener('click', () => exportaCalendario(todas.filter((x) => x.prox).map((x) => x.r)));
+  $('#ag-cal').addEventListener('click', () => exportaCalendario([...todas.filter((x) => x.prox).map((x) => x.r), ...cons]));
 };
 
 // ------------------------------------------------------------ LISTAS
@@ -549,13 +547,13 @@ function abrePessoa(p) {
   if (!p) return;
   const pags = daCasa('gasto').filter((g) => g.pessoa === p.id).sort((a, b) => b.data.localeCompare(a.data));
   const rots = daCasa('rotina').filter((r) => r.contato === p.id);
+  const cons = daCasa('manutencao').filter((m) => m.prestador === p.id).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   const corpo = abreFolha(p.nome, esc(p.funcao || (p.papel === 'funcionario' ? 'Funcionário' : 'Contato')), `
     <div class="campos">
       ${campo('Telefone', esc(p.telefone))}${campo('Pix', p.pix ? `<span class="segredo">${esc(p.pix)}</span>` : '')}
       ${p.papel === 'funcionario' ? campo('Dias', esc((p.dias || []).slice().sort().map((d) => SEM_3[d]).join(', '))) : ''}
       ${campo('Horário', esc(textoHorario(p)))}${campo('Valor', p.valor ? reais(p.valor) : '')}${campo('CPF', esc(formataCPF(p.cpf)))}
       ${campo('Endereço', esc(p.endereco), true)}${campo('Observações', esc(p.nota), true)}
-      ${rots.length ? campo('Rotinas', esc(rots.map((r) => r.nome).join(', ')), true) : ''}
     </div>
     <div class="botoes">
       ${p.pix ? `<button class="botao principal" data-pix="${esc(p.pix)}">${IC.copiar} Copiar Pix</button>` : ''}
@@ -563,6 +561,8 @@ function abrePessoa(p) {
       <button class="botao" id="p-pagar">${IC.dinheiro} Registrar pagamento</button>
       <button class="botao" id="p-editar">Editar</button>
     </div>
+    ${rots.length ? `<h2>Rotinas</h2><div class="cartao lista">${rots.map((r) => linhaRotina({ r, prox: proxima(r) })).join('')}</div>` : ''}
+    ${cons.length ? `<h2>Consertos</h2><div class="cartao lista">${cons.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : ''}
     <h2>Pagamentos</h2>
     <div class="cartao lista">${pags.map((g) => `<div class="item"><div class="corpo"><div class="t">${esc(g.descricao)}</div><div class="meta">${dataBR(g.data)}${g.pagoPor ? ' · pago por ' + esc(g.pagoPor) : ''}</div></div><span class="valor">${reais(g.valor)}</span></div>`).join('') || '<div class="vazio">Nenhum pagamento registrado</div>'}</div>`);
   $('#p-editar', corpo).addEventListener('click', () => formPessoa(p));
