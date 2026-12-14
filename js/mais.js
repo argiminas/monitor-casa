@@ -5,26 +5,39 @@ const cabSub = (titulo, botaoNovo) => `<button class="voltar" data-vai="mais">�
   <div class="titulo-linha"><h1>${titulo}</h1>${botaoNovo ? `<button class="mais-btn" id="sub-novo" aria-label="Adicionar">+</button>` : ''}</div>`;
 
 // ------------------------------------------------------------ MAIS (menu)
+let EDITA_MAIS = false;
 DESENHA.mais = function () {
   const el = $('#t-mais');
   const venc = tarefasVencidas().length;
   const abertas = daCasa('manutencao').filter((m) => m.status !== 'resolvido').length;
-  const mod = (vai, ic, t, d) => `<button class="cartao modulo" data-vai="${vai}"><div class="icone">${ic}</div><div><div class="t">${t}</div><div class="d">${d}</div></div><span class="seta">›</span></button>`;
-  el.innerHTML = `<h1>Mais</h1><p class="sub">${esc(casaAtual()?.nome || '')}</p>
-    ${mod('limpeza', IC.vassoura, 'Limpeza', venc ? `${plural(venc, 'tarefa vencida', 'tarefas vencidas')} para a próxima faxina` : 'Tarefas por cômodo e o dia da faxina')}
-    ${mod('itens', IC.caixa, 'Manuais', `${plural(daCasa('item').length, 'item', 'itens')}: foto, modelo, série, garantia`)}
-    ${mod('manut', IC.ferramenta, 'Manutenção', abertas ? plural(abertas, 'em aberto', 'em aberto') : 'Consertos e tudo o que já foi feito')}
-    ${mod('financas', IC.dinheiro, 'Finanças', 'Gastos da casa por mês e categoria')}
-    ${mod('wifi', IC.wifi, 'Wi-Fi', 'Nomes e senhas das redes')}
-    ${mod('automacao', IC.raio, 'Automação', 'Apps e comandos da casa')}
-    ${mod('seguranca', IC.escudo, 'Segurança', daCasa('seguranca').length ? plural(daCasa('seguranca').length, 'dispositivo', 'dispositivos') : 'Pronto para quando instalar')}
-    ${mod('casas', IC.predio, 'Cômodos', plural(comodos().length, 'cômodo', 'cômodos'))}
-    ${mod('ajustes', IC.engrenagem, 'Ajustes', CFG?.modo === 'github' ? 'Sincronizando com o GitHub' : CFG?.modo === 'teste' ? 'Modo de teste' : 'Só neste celular')}
+  const mes = hojeIso().slice(0, 7);
+  const gastoMes = daCasa('gasto').filter((g) => (g.data || '').startsWith(mes)).reduce((s, g) => s + (Number(g.valor) || 0), 0);
+  const nApps = daCasa('automacao').length, nCmd = daCasa('comando').length;
+  const MODS = {
+    limpeza: [IC.vassoura, 'Limpeza', venc ? plural(venc, 'tarefa vencida', 'tarefas vencidas') : 'Em dia'],
+    itens: [IC.caixa, 'Manuais', plural(daCasa('item').length, 'aparelho', 'aparelhos')],
+    manut: [IC.ferramenta, 'Manutenção', abertas ? plural(abertas, 'pendente', 'pendentes') : 'Sem pendências'],
+    financas: [IC.dinheiro, 'Finanças', 'Mês atual: ' + reais(gastoMes)],
+    wifi: [IC.wifi, 'Wi-Fi', plural(daCasa('wifi').length, 'rede', 'redes')],
+    automacao: [IC.raio, 'Automação', [plural(nApps, 'app', 'apps'), nCmd ? plural(nCmd, 'comando', 'comandos') : ''].filter(Boolean).join(' · ')],
+    seguranca: [IC.escudo, 'Segurança', plural(daCasa('seguranca').length, 'dispositivo', 'dispositivos')],
+    casas: [IC.predio, 'Cômodos', plural(comodos().length, 'cômodo', 'cômodos')],
+    ajustes: [IC.engrenagem, 'Ajustes', CFG?.modo === 'github' ? 'Sincronização ativa' : CFG?.modo === 'teste' ? 'Modo de teste' : 'Sem sincronização'],
+  };
+  const salvo = lerJSON('ordem-mais', []);
+  const ordem = [...salvo.filter((k) => MODS[k]), ...Object.keys(MODS).filter((k) => !salvo.includes(k))];
+  el.innerHTML = `<div class="titulo-linha"><h1>Mais</h1><button class="botao peq" id="mais-editar">${EDITA_MAIS ? 'Concluir' : 'Editar'}</button></div>
+    ${EDITA_MAIS ? `<div class="cartao lista" id="mais-lista">${ordem.map((k) => `<div class="item" data-arrasta="${k}"><span class="alca-arrasta" aria-label="Arrastar">${IC_ALCA}</span><span class="ic-linha">${MODS[k][0]}</span><div class="corpo"><div class="t">${MODS[k][1]}</div></div></div>`).join('')}</div>`
+      : ordem.map((k) => `<button class="cartao modulo" data-vai="${k}"><div class="icone">${MODS[k][0]}</div><div><div class="t">${MODS[k][1]}</div><div class="d">${esc(MODS[k][2])}</div></div><span class="seta">›</span></button>`).join('')}
     <p class="rodape nota" style="text-align:center">monitor-casa ${VERSAO_APP}</p>`;
+  $('#mais-editar', el).addEventListener('click', () => { EDITA_MAIS = !EDITA_MAIS; DESENHA.mais(); });
+  if (EDITA_MAIS) ligaArrastar($('#mais-lista', el), (ids) => { gravarPref('ordem-mais', JSON.stringify(ids)); DESENHA.mais(); });
 };
 
 // ------------------------------------------------------------ LIMPEZA (faxina)
 let ABA_LIMP = 'dia';
+const CADA_LIMP = [['1', 'A cada faxina'], ['7', 'Semanal'], ['14', 'Quinzenal'], ['30', 'Mensal'], ['60', 'Bimestral'], ['90', 'Trimestral'], ['180', 'Semestral'], ['365', 'Anual']];
+const textoCada = (n) => (CADA_LIMP.find((x) => x[0] === String(n || 7)) || ['', `A cada ${n} dias`])[1];
 function tarefaVence(t) { return !t.ultima || diasAte(somaDias(t.ultima, t.cada || 7)) <= 0; }
 const tarefasVencidas = () => daCasa('limpeza').filter(tarefaVence);
 // marcadas hoje pela tela "Dia da faxina": dá para desmarcar (volta como estava)
@@ -32,7 +45,7 @@ const feitaHoje = (t) => t.ultima === hojeIso() && t.antes !== undefined;
 DESENHA.limpeza = function () {
   const el = $('#t-limpeza');
   const ts = daCasa('limpeza');
-  const pedidos = daCasa('lista').filter((x) => x.lista === 'faxina' && !x.feito); // pedidos avulsos para a faxina
+  const pedidos = daCasa('lista').filter((x) => x.lista === 'afazeres' && !x.feito && (!x.pessoa || ehFaxina(pega(x.pessoa)))); // tarefas avulsas da faxina
   const porComodo = (lista) => {
     const grupos = {};
     lista.forEach((t) => (grupos[t.comodo || ''] = grupos[t.comodo || ''] || []).push(t));
@@ -43,23 +56,22 @@ DESENHA.limpeza = function () {
     const prox = t.ultima ? somaDias(t.ultima, t.cada || 7) : null;
     const on = marcar && feitaHoje(t);
     return `<div class="item ${on ? 'feito' : ''}">${marcar ? `<button class="marcar ${on ? 'on' : ''}" data-limpo="${t.id}" aria-label="${on ? 'Desmarcar' : 'Feito'}"></button>` : ''}
-      <button class="corpo toca" data-tl="${t.id}" style="text-align:left"><div class="t">${esc(t.texto)}</div><div class="meta">${t.cada === 1 ? 'Toda faxina' : `A cada ${t.cada || 7} dias`}${t.ultima && !on ? ' · última ' + dataCurta(t.ultima) : ''}</div></button>
+      <button class="corpo toca" data-tl="${t.id}" style="text-align:left"><div class="t">${esc(t.texto)}</div><div class="meta">${textoCada(t.cada)}${t.ultima && !on ? ' · última ' + dataCurta(t.ultima) : ''}</div></button>
       ${!marcar ? (tarefaVence(t) ? '<span class="pilula a">vencida</span>' : `<span class="pilula">${dataCurta(prox)}</span>`) : ''}</div>`;
   };
   let corpo;
   if (ABA_LIMP === 'dia') {
     const venc = ts.filter(tarefaVence);
     const hoje = ts.filter(feitaHoje);
-    corpo = `<p class="nota" style="margin-top:0">Lista da próxima faxina: o que venceu em cada cômodo + os pedidos de vocês. Marque o que foi feito; o resto fica para a próxima. Marcou errado? Toque de novo para desmarcar.</p>
-      <form class="add-rapido" id="add-pedido"><input id="pedido-texto" placeholder="Pedido para a faxina" autocomplete="off" enterkeyhint="done"><button>+</button></form>
-      ${pedidos.length ? `<h2>Pedidos</h2><div class="cartao lista">${pedidos.map(linhaLista).join('')}</div>` : ''}
+    corpo = `
+      <form class="add-rapido" id="add-pedido"><input id="pedido-texto" placeholder="Nova tarefa avulsa" autocomplete="off" enterkeyhint="done"><button>+</button></form>
+      ${pedidos.length ? `<h2>Tarefas avulsas</h2><div class="cartao lista">${pedidos.map(linhaLista).join('')}</div>` : ''}
       ${porComodo(venc).map(([id, l]) => `<h2>${esc(nomeComodo(id) || 'Geral')}</h2><div class="cartao lista">${l.map((t) => linhaT(t, true)).join('')}</div>`).join('') || (pedidos.length || hoje.length ? '' : '<div class="vazio">Tudo em dia</div>')}
       ${hoje.length ? `<h2>Feitas hoje (${hoje.length})</h2><div class="cartao lista">${hoje.map((t) => linhaT(t, true)).join('')}</div>` : ''}
-      <div class="botoes"><button class="botao principal largo" id="envia-faxina">${IC.zap} Mandar a lista da faxina</button></div>`;
+      <div class="botoes"><button class="botao principal largo" id="envia-faxina">${IC.zap} Enviar lista da faxina</button></div>`;
   } else {
-    corpo = (porComodo(ts).map(([id, l]) => `<h2>${esc(nomeComodo(id) || 'Geral')}</h2><div class="cartao lista">${l.map((t) => linhaT(t, false)).join('')}</div>`).join('') || '<div class="vazio">Nenhuma tarefa. Toque em + para criar.</div>')
-      + `<div class="botoes"><button class="botao largo" id="limp-padrao">Voltar as tarefas ao padrão</button></div>
-      <p class="nota">Volta as tarefas que vieram com o app como no começo (nomes, frequência e sem "última vez"). As tarefas que vocês criaram continuam.</p>`;
+    corpo = (porComodo(ts).map(([id, l]) => `<h2>${esc(nomeComodo(id) || 'Geral')}</h2><div class="cartao lista">${l.map((t) => linhaT(t, false)).join('')}</div>`).join('') || '<div class="vazio">Nenhuma tarefa cadastrada</div>')
+      + `<div class="botoes"><button class="botao largo" id="limp-padrao">Restaurar tarefas padrão</button></div>`;
   }
   el.innerHTML = `${cabSub('Limpeza', true)}
     <div class="segm"><button data-al="dia" class="${ABA_LIMP === 'dia' ? 'on' : ''}">Dia da faxina</button><button data-al="comodo" class="${ABA_LIMP === 'comodo' ? 'on' : ''}">Por cômodo</button></div>${corpo}`;
@@ -72,12 +84,12 @@ DESENHA.limpeza = function () {
     else { t.antes = t.ultima || ''; t.ultima = hojeIso(); b.classList.add('on'); }
     setTimeout(() => salva(t), 250);
   }));
-  $('#add-pedido', el)?.addEventListener('submit', (e) => { e.preventDefault(); const v = $('#pedido-texto').value.trim(); if (!v) return; novo('lista', { lista: 'faxina', texto: v, feito: false }); $('#pedido-texto').value = ''; DESENHA.limpeza(); });
-  $('#limp-padrao', el)?.addEventListener('click', () => { if (confirm('Voltar as tarefas de limpeza ao padrão?')) { const n = restauraLimpeza(); toast(`${plural(n, 'tarefa restaurada', 'tarefas restauradas')}`); } });
+  $('#add-pedido', el)?.addEventListener('submit', (e) => { e.preventDefault(); const v = $('#pedido-texto').value.trim(); if (!v) return; const fx = equipe().filter(ehFaxina); novo('lista', { lista: 'afazeres', texto: v, feito: false, ...(fx.length === 1 ? { pessoa: fx[0].id } : {}) }); $('#pedido-texto').value = ''; DESENHA.limpeza(); });
+  $('#limp-padrao', el)?.addEventListener('click', () => { if (confirm('Restaurar as tarefas de limpeza padrão? As tarefas criadas por vocês são mantidas.')) { const n = restauraLimpeza(); toast(`${plural(n, 'tarefa restaurada', 'tarefas restauradas')}`); } });
   $('#envia-faxina', el)?.addEventListener('click', () => {
     const venc = ts.filter(tarefaVence);
     const txt = [`Lista da faxina (${dataCurta(hojeIso())}):`, '',
-      ...(pedidos.length ? ['*Pedidos*', ...pedidos.map((p) => '• ' + p.texto), ''] : []),
+      ...(pedidos.length ? ['*Tarefas avulsas*', ...pedidos.map((p) => '• ' + p.texto), ''] : []),
       ...porComodo(venc).flatMap(([id, l]) => [`*${nomeComodo(id) || 'Geral'}*`, ...l.map((t) => '• ' + t.texto), '']),
       'Obrigado!'].join('\n');
     // se houver um funcionário com a função "faxina/faxineira" e telefone, abre o WhatsApp dele; senão, o menu de compartilhar
@@ -104,9 +116,9 @@ function formLimpeza(t, pre = {}) {
   formulario(nova ? 'Nova tarefa de limpeza' : 'Tarefa de limpeza', [
     { k: 'texto', r: 'Tarefa', t: 'texto', obrig: true, inteiro: true },
     { k: 'comodo', r: 'Cômodo', t: 'select', op: opComodos },
-    { k: 'cada', r: 'A cada quantos dias', t: 'numero', dica: '1 = toda faxina' },
+    { k: 'cada', r: 'Periodicidade', t: 'select', op: () => CADA_LIMP.some((x) => x[0] === String(t?.cada || 7)) ? CADA_LIMP : [...CADA_LIMP, [String(t.cada), textoCada(t.cada)]] },
     { k: 'ultima', r: 'Última vez', t: 'data' },
-  ], t || { cada: 7, ...pre }, (v) => { v.cada = Math.max(1, Number(v.cada) || 7); if (nova) novo('limpeza', v); else { Object.assign(t, v); salva(t, true); } mudou(); }, nova ? {} : { aoApagar: () => apaga(t) });
+  ], t ? { ...t, cada: String(t.cada || 7) } : { cada: '7', ...pre }, (v) => { v.cada = Math.max(1, Number(v.cada) || 7); if (nova) novo('limpeza', v); else { Object.assign(t, v); salva(t, true); } mudou(); }, nova ? {} : { aoApagar: () => apaga(t) });
 }
 
 // ------------------------------------------------------------ ITENS E MANUAIS (inventário)
@@ -121,7 +133,7 @@ DESENHA.itens = function () {
     <div class="cartao lista">${lista.map((i) => `<button class="item toca" data-item="${i.id}">
       ${(i.fotos || [])[0] ? `<img class="mini" data-mini="${esc(i.fotos[0].c)}" alt="">` : `<span class="mini">${IC.caixa}</span>`}
       <div class="corpo"><div class="t">${esc(i.nome)}</div><div class="meta">${esc([i.marca, i.modelo, nomeComodo(i.comodo)].filter(Boolean).join(' · '))}</div></div>
-      ${(i.manuais || []).length ? '<span class="pilula z">manual</span>' : ''}</button>`).join('') || '<div class="vazio">Cadastre geladeira, ar-condicionados, bomba da piscina, portão, aquecedor…</div>'}</div>`;
+      ${(i.manuais || []).length ? '<span class="pilula z">manual</span>' : ''}</button>`).join('') || '<div class="vazio">Nenhum aparelho cadastrado</div>'}</div>`;
   $('#sub-novo', el).addEventListener('click', () => formItem(null));
   $('#busca-item').addEventListener('input', (e) => { BUSCA_ITEM = e.target.value; const pos = e.target.selectionStart; DESENHA.itens(); const b = $('#busca-item'); b.focus(); b.setSelectionRange(pos, pos); });
   $$('[data-mini]', el).forEach((img) => miniatura(img.dataset.mini).then((u) => { if (u) img.src = u; }));
@@ -148,14 +160,14 @@ function abreItem(i) {
     <div class="botoes">
       <button class="botao" id="i-editar">Editar</button>
       ${i.serie ? `<button class="botao" id="i-copiar">${IC.copiar} Copiar série</button>` : ''}
-      <button class="botao" id="i-manut">${IC.ferramenta} Conserto</button>
+      <button class="botao" id="i-manut">${IC.ferramenta} Manutenção</button>
       <button class="botao" id="i-rotina">${IC.agenda} Criar rotina</button>
     </div>
     ${apps.length || cmds.length ? `<h2>Controlar</h2><div class="cmds">${apps.map((a) => `<button class="cmd" data-app-abre="${a.id}">${IC.externo}<span>${esc(a.nome)}</span></button>`).join('')}${cmds.map((c) => `<button class="cmd" data-cmd-roda="${c.id}">${IC.raio}<span>${esc(c.nome)}</span></button>`).join('')}</div>` : ''}
-    ${abertos.length ? `<h2>Consertos em aberto</h2><div class="cartao lista">${abertos.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : ''}
+    ${abertos.length ? `<h2>Manutenção pendente</h2><div class="cartao lista">${abertos.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : ''}
     ${segs.length ? `<h2>Segurança</h2><div class="cartao lista">${segs.map((d) => `<button class="item toca" data-seg-abre="${d.id}"><div class="corpo"><div class="t">${esc(d.nome)}</div></div><span class="seta">›</span></button>`).join('')}</div>` : ''}
     ${rots.length ? `<h2>Rotinas deste aparelho</h2><div class="cartao lista">${rots.map((r) => linhaRotina({ r, prox: proxima(r) })).join('')}</div>` : ''}
-    <h2>Histórico</h2><div class="cartao lista">${hist.map((h) => h.manut ? linhaManut(h) : linhaHistorico(h)).join('') || '<div class="vazio">Nada registrado ainda</div>'}</div>`);
+    <h2>Histórico</h2><div class="cartao lista">${hist.map((h) => h.manut ? linhaManut(h) : linhaHistorico(h)).join('') || '<div class="vazio">Sem registros</div>'}</div>`);
   ligaAnexosVer(corpo, i.fotos || [], 'f');
   ligaAnexosVer(corpo, i.manuais || [], 'm');
   $('#i-editar', corpo).addEventListener('click', () => formItem(i));
@@ -167,52 +179,54 @@ function abreItem(i) {
 }
 function formItem(i, pre = {}) {
   const novoI = !i;
-  formulario(novoI ? 'Novo item' : 'Editar item', [
-    { k: 'fotos', r: 'Fotos (do aparelho e da etiqueta)', t: 'fotos' },
+  formulario(novoI ? 'Novo aparelho' : 'Editar aparelho', [
+    { k: 'fotos', r: 'Fotos', t: 'fotos' },
     { k: 'nome', r: 'Nome', t: 'texto', obrig: true, inteiro: true, ph: 'Ex.: Ar-condicionado da suíte' },
     { k: 'marca', r: 'Marca', t: 'texto' }, { k: 'modelo', r: 'Modelo', t: 'texto' },
-    { k: 'serie', r: 'Número de série', t: 'texto', inteiro: true, dica: 'Dica: tire foto da etiqueta; o iPhone deixa copiar o texto da foto' },
+    { k: 'serie', r: 'Número de série', t: 'texto', inteiro: true },
     { k: 'comodo', r: 'Cômodo', t: 'select', op: opComodos },
     { k: 'valor', r: 'Valor', t: 'dinheiro' },
     { k: 'compra', r: 'Comprado em', t: 'data' }, { k: 'instalacao', r: 'Instalado em', t: 'data' },
     { k: 'instaladoPor', r: 'Instalado por', t: 'texto' }, { k: 'garantia', r: 'Garantia até', t: 'data' },
-    { k: 'manuais', r: 'Manuais, notas fiscais (PDF ou foto)', t: 'arquivos', dica: 'Para digitalizar no iPhone: app Arquivos › ⋯ › Digitalizar Documentos, salve e escolha aqui' },
+    { k: 'manuais', r: 'Manuais e notas fiscais', t: 'arquivos' },
     { k: 'nota', r: 'Observações', t: 'area' },
   ], i || { ...pre }, (v) => { if (novoI) novo('item', v); else { Object.assign(i, v); salva(i, true); } mudou(); }, novoI ? {} : { aoApagar: () => apaga(i) });
 }
 
 // ------------------------------------------------------------ MANUTENÇÃO E HISTÓRICO
 let ABA_MANUT = 'abertas', BUSCA_HIST = '';
-const STATUS = [['aberto', 'Aberto'], ['agendado', 'Agendado'], ['resolvido', 'Resolvido']];
+const STATUS = [['aberto', 'Pendente'], ['agendado', 'Agendada'], ['resolvido', 'Concluída']];
 function linhaManut(m) {
-  const st = { aberto: '<span class="pilula v">aberto</span>', agendado: '<span class="pilula a">agendado</span>', resolvido: '<span class="pilula g">resolvido</span>' }[m.status || 'aberto'];
+  const st = { aberto: '<span class="pilula v">pendente</span>', agendado: '<span class="pilula a">agendada</span>', resolvido: '<span class="pilula g">concluída</span>' }[m.status || 'aberto'];
   return `<button class="item toca" data-manut="${m.id}"><div class="corpo"><div class="t">${esc(m.titulo)}</div><div class="meta">${esc([m.status === 'agendado' ? '' : dataBR(m.data), pega(m.item)?.nome, nomeComodo(m.comodo), pega(m.prestador)?.nome, m.custo ? reais(m.custo) : ''].filter(Boolean).join(' · '))}</div></div>${m.status === 'agendado' && m.data ? pilulaQuando(m.data, {}) : st}</button>`;
 }
 function ligaManut() {} // os toques em [data-manut] são tratados lá embaixo, para valer em qualquer tela
 const consertosAgendados = () => daCasa('manutencao').filter((m) => m.status === 'agendado' && m.data);
 function linhaConserto(m) {
   const n = diasAte(m.data);
-  const meta = ['Conserto', pega(m.item)?.nome, nomeComodo(m.comodo), pega(m.prestador)?.nome].filter(Boolean).join(' · ');
-  const dir = n <= 0 ? `<button class="feito-btn" data-resolver="${m.id}">Resolvido</button>` : pilulaQuando(m.data, {});
+  const meta = [m.rec && m.rec.tipo && m.rec.tipo !== 'unica' ? textoRecorrencia(m.rec) : 'Manutenção', pega(m.item)?.nome, nomeComodo(m.comodo), pega(m.prestador)?.nome].filter(Boolean).join(' · ');
+  const dir = n <= 0 ? `<button class="feito-btn" data-resolver="${m.id}">Concluir</button>` : pilulaQuando(m.data, {});
   return `<div class="item"><button class="corpo toca" data-manut="${m.id}" style="text-align:left"><div class="t"><span class="ic-mini">${IC.ferramenta}</span>${esc(m.titulo)}</div><div class="meta">${esc(meta)}${n < 0 ? ' · <b style="color:var(--vermelho)">' + quando(m.data).toLowerCase() + '</b>' : ''}</div></button>${dir}</div>`;
 }
 const lk = (attr, id, nome) => `<button class="lk" ${attr}="${id}">${esc(nome)} ›</button>`;
 function abreManut(m) {
   if (!m) return;
   const it = pega(m.item), pr = pega(m.prestador);
-  const st = { aberto: 'Em aberto', agendado: 'Agendado', resolvido: 'Resolvido' }[m.status || 'aberto'];
+  const st = { aberto: 'Pendente', agendado: 'Agendada', resolvido: 'Concluída' }[m.status || 'aberto'];
   const corpo = abreFolha(m.titulo, esc(st + (m.status === 'agendado' && m.data ? ' · ' + quando(m.data).toLowerCase() : '')), `
     ${htmlAnexosVer(m.fotos)}
     <div class="campos">
-      ${campo(m.status === 'agendado' ? 'Agendado para' : m.status === 'resolvido' ? 'Resolvido em' : 'Desde', m.data ? dataBR(m.data) : '')}
+      ${campo(m.status === 'agendado' ? 'Data agendada' : m.status === 'resolvido' ? 'Concluída em' : 'Registrada em', m.data ? dataBR(m.data) : '')}
+      ${m.rec && m.rec.tipo && m.rec.tipo !== 'unica' ? campo('Periodicidade', esc(textoRecorrencia(m.rec))) : ''}
+      ${m.aviso > 0 ? campo('Aviso antecipado', esc(textoAntecedencia(m.aviso))) : ''}
       ${campo('Custo', m.custo ? reais(m.custo) : '')}
       ${it ? campo('Aparelho', lk('data-item', it.id, it.nome), true) : ''}
       ${m.comodo && pega(m.comodo) ? campo('Cômodo', lk('data-comodo', m.comodo, nomeComodo(m.comodo))) : ''}
-      ${pr ? campo('Quem', lk('data-pessoa', pr.id, pr.nome)) : ''}
+      ${pr ? campo('Responsável', lk('data-pessoa', pr.id, pr.nome)) : ''}
       ${campo('Detalhes', esc(m.nota), true)}
     </div>
     <div class="botoes">
-      ${m.status !== 'resolvido' ? `<button class="botao principal" id="m-resolver">Resolvido</button><button class="botao" id="m-agendar">${IC.agenda} ${m.status === 'agendado' ? 'Mudar data' : 'Agendar'}</button>` : ''}
+      ${m.status !== 'resolvido' ? `<button class="botao principal" id="m-resolver">Concluir</button><button class="botao" id="m-agendar">${IC.agenda} ${m.status === 'agendado' ? 'Reagendar' : 'Agendar'}</button>` : ''}
       ${m.status === 'agendado' && m.data ? `<button class="botao" id="m-cal">${IC.calendario} Calendário</button>` : ''}
       <button class="botao" id="m-editar">Editar</button>
     </div>`);
@@ -224,18 +238,26 @@ function abreManut(m) {
 }
 const opPessoas = () => [['', '—'], ...daCasa('pessoa').map((p) => [p.id, p.nome])];
 function agendaManut(m) {
-  formulario('Agendar conserto', [{ k: 'data', r: 'Dia', t: 'data', obrig: true }, { k: 'prestador', r: 'Quem vai fazer', t: 'select', op: opPessoas }],
+  formulario('Agendar manutenção', [{ k: 'data', r: 'Data', t: 'data', obrig: true }, { k: 'prestador', r: 'Responsável', t: 'select', op: opPessoas }],
     { data: m.status === 'agendado' ? m.data : '', prestador: m.prestador || '' },
-    (v) => { if (!v.data) { toast('Escolha o dia'); return false; } Object.assign(m, v, { status: 'agendado' }); salva(m); toast('Na agenda'); }, { meta: esc(m.titulo), rotuloSalvar: 'Agendar' });
+    (v) => { if (!v.data) { toast('Informe a data'); return false; } Object.assign(m, v, { status: 'agendado' }); salva(m); toast('Manutenção agendada'); }, { meta: esc(m.titulo), rotuloSalvar: 'Agendar' });
 }
 function resolveManut(m) {
-  formulario('Conserto resolvido', [
-    { k: 'data', r: 'Quando', t: 'data' }, { k: 'prestador', r: 'Quem fez', t: 'select', op: opPessoas },
-    { k: 'custo', r: 'Custo', t: 'dinheiro', dica: 'Vai para Finanças' }, { k: 'nota', r: 'Detalhes', t: 'area' },
+  formulario('Concluir manutenção', [
+    { k: 'data', r: 'Data', t: 'data' }, { k: 'prestador', r: 'Responsável', t: 'select', op: opPessoas },
+    { k: 'custo', r: 'Custo', t: 'dinheiro', dica: 'Lançado em Finanças' }, { k: 'nota', r: 'Observações', t: 'area' },
   ], { data: hojeIso(), prestador: m.prestador || '', custo: m.custo || '', nota: m.nota || '' },
-  (v) => { Object.assign(m, v, { status: 'resolvido' }); gravaManut(m); toast('Resolvido'); }, { meta: esc(m.titulo), rotuloSalvar: 'Resolvido' });
+  (v) => { Object.assign(m, v, { status: 'resolvido' }); gravaManut(m); toast(m.status === 'agendado' ? 'Concluída. Próxima: ' + dataBR(m.data) : 'Manutenção concluída'); }, { meta: esc(m.titulo), rotuloSalvar: 'Concluir' });
 }
 function gravaManut(m) {
+  // periódica: a conclusão vai para o histórico e a próxima data é agendada
+  if (m.status === 'resolvido' && m.rec && m.rec.tipo && m.rec.tipo !== 'unica') {
+    const data = m.data || hojeIso();
+    const h = novo('historico', { titulo: m.titulo, categoria: 'Manutenção', comodo: m.comodo || '', item: m.item || '', manut: m.id, data, quem: pega(m.prestador)?.nome || '', custo: m.custo || 0, nota: m.nota || '', fotos: m.fotos || [] });
+    if (m.custo > 0) novo('gasto', { data, descricao: m.titulo, categoria: 'Manutenção', valor: m.custo, pagoPor: CFG.nome, origem: h.id });
+    m.data = proxima({ rec: m.rec, inicio: data, ultima: data, ativa: true }) || ''; m.status = m.data ? 'agendado' : 'resolvido'; m.custo = 0; m.nota = ''; m.fotos = [];
+    salva(m); return;
+  }
   if (m.status === 'resolvido' && m.custo > 0) {
     const g = daCasa('gasto').find((x) => x.origem === m.id);
     if (g) { g.valor = m.custo; g.data = m.data; g.descricao = m.titulo; salva(g, true); }
@@ -255,17 +277,17 @@ DESENHA.manut = function () {
   let corpo;
   if (ABA_MANUT === 'abertas') {
     const ab = ms.filter((m) => m.status !== 'resolvido').sort((a, b) => (a.data || '').localeCompare(b.data || ''));
-    corpo = `<div class="cartao lista">${ab.map(linhaManut).join('') || '<div class="vazio">Nada quebrado. Quando algo der problema, toque em +</div>'}</div>`;
+    corpo = `<div class="cartao lista">${ab.map(linhaManut).join('') || '<div class="vazio">Nenhuma manutenção pendente</div>'}</div>`;
   } else {
     const q = semAcento(BUSCA_HIST);
     const tudo = [...daCasa('historico').map((h) => ({ h, d: h.data, txt: [h.titulo, h.nota, h.quem, nomeComodo(h.comodo)].join(' ') })),
       ...ms.filter((m) => m.status === 'resolvido').map((m) => ({ m, d: m.data, txt: [m.titulo, m.nota, nomeComodo(m.comodo)].join(' ') }))]
       .filter((x) => !q || semAcento(x.txt).includes(q)).sort((a, b) => (b.d || '').localeCompare(a.d || ''));
     corpo = `<input class="busca" id="busca-hist" type="search" placeholder="Buscar no histórico" value="${esc(BUSCA_HIST)}">
-      <div class="cartao lista">${tudo.slice(0, 200).map((x) => x.h ? linhaHistorico(x.h) : linhaManut(x.m)).join('') || '<div class="vazio">Nada ainda. Tudo o que for marcado como feito aparece aqui.</div>'}</div>`;
+      <div class="cartao lista">${tudo.slice(0, 200).map((x) => x.h ? linhaHistorico(x.h) : linhaManut(x.m)).join('') || '<div class="vazio">Sem registros</div>'}</div>`;
   }
   el.innerHTML = `${cabSub('Manutenção', true)}
-    <div class="segm"><button data-am="abertas" class="${ABA_MANUT === 'abertas' ? 'on' : ''}">Em aberto</button><button data-am="hist" class="${ABA_MANUT === 'hist' ? 'on' : ''}">Histórico</button></div>${corpo}`;
+    <div class="segm"><button data-am="abertas" class="${ABA_MANUT === 'abertas' ? 'on' : ''}">Pendentes</button><button data-am="hist" class="${ABA_MANUT === 'hist' ? 'on' : ''}">Histórico</button></div>${corpo}`;
   $$('[data-am]', el).forEach((b) => b.addEventListener('click', () => { ABA_MANUT = b.dataset.am; DESENHA.manut(); }));
   $('#sub-novo', el).addEventListener('click', () => formManut(null));
   $('#busca-hist', el)?.addEventListener('input', (e) => { BUSCA_HIST = e.target.value; const p = e.target.selectionStart; DESENHA.manut(); const b = $('#busca-hist'); b.focus(); b.setSelectionRange(p, p); });
@@ -273,17 +295,21 @@ DESENHA.manut = function () {
 };
 function formManut(m, pre = {}) {
   const nova = !m;
-  formulario(nova ? 'Novo conserto' : 'Conserto', [
-    { k: 'titulo', r: 'O que aconteceu / o que fazer', t: 'texto', obrig: true, inteiro: true },
+  formulario(nova ? 'Nova manutenção' : 'Manutenção', [
+    { k: 'titulo', r: 'Descrição', t: 'texto', obrig: true, inteiro: true },
     { k: 'status', r: 'Situação', t: 'select', op: STATUS },
-    { k: 'data', r: 'Data (ou dia agendado)', t: 'data' },
+    { k: 'data', r: 'Data', t: 'data' },
+    { k: 'rec', r: 'Periodicidade', t: 'recorrencia' },
+    { k: 'aviso', r: 'Aviso antecipado', t: 'select', op: ANTECEDENCIA },
     { k: 'item', r: 'Aparelho', t: 'select', op: () => [['', '—'], ...daCasa('item').map((i) => [i.id, i.nome])] },
     { k: 'comodo', r: 'Cômodo', t: 'select', op: opComodos },
-    { k: 'prestador', r: 'Quem vai fazer / fez', t: 'select', op: opPessoas },
-    { k: 'custo', r: 'Custo', t: 'dinheiro', dica: 'Ao marcar como resolvido, o custo vai para Finanças' },
-    { k: 'nota', r: 'Detalhes', t: 'area' },
-    { k: 'fotos', r: 'Fotos (antes e depois)', t: 'fotos' },
-  ], m || { status: 'aberto', data: hojeIso(), ...pre }, (v) => {
+    { k: 'prestador', r: 'Responsável', t: 'select', op: opPessoas },
+    { k: 'custo', r: 'Custo', t: 'dinheiro', dica: 'Lançado em Finanças ao concluir' },
+    { k: 'nota', r: 'Observações', t: 'area' },
+    { k: 'fotos', r: 'Fotos', t: 'fotos' },
+  ], m ? { ...m, rec: m.rec || { tipo: 'unica' }, aviso: String(m.aviso || 0) } : { status: 'aberto', data: hojeIso(), rec: { tipo: 'unica' }, aviso: '0', ...pre }, (v) => {
+    v.aviso = Number(v.aviso) || 0; v.rec = recSemDias(v.rec);
+    if (v.rec.tipo !== 'unica' && v.status === 'aberto' && v.data) v.status = 'agendado';
     if (nova) m = novo('manutencao', v); else Object.assign(m, v);
     gravaManut(m);
   }, nova ? {} : { aoApagar: () => apaga(m) });
@@ -312,7 +338,7 @@ DESENHA.financas = function () {
     <h2>Lançamentos</h2>
     <div class="cartao lista">${doMes.map((g) => `<button class="item toca" data-gasto="${g.id}"><div class="corpo"><div class="t">${esc(g.descricao || g.categoria)}</div><div class="meta">${bolinha(g.pagoPor)}${dataCurta(g.data)} · ${esc(g.categoria || '')}</div></div><span class="valor">${reais(g.valor)}</span></button>`).join('') || '<div class="vazio">Nenhum gasto neste mês</div>'}</div>
     <h2>Despesas fixas do mês <a class="mais" id="nova-fixa">+ Nova</a></h2>
-    <div class="cartao lista">${fixas.map((f) => { const lanc = doMes.find((g) => g.fixa === f.id); return `<div class="item"><button class="corpo toca" data-fixa="${f.id}" style="text-align:left"><div class="t">${esc(f.descricao)}</div><div class="meta">${esc(f.categoria)}${f.dia ? ' · dia ' + f.dia : ''} · ${reais(f.valor)}</div></button>${lanc ? '<span class="pilula g">lançada</span>' : `<button class="feito-btn" data-lanca="${f.id}">Lançar</button>`}</div>`; }).join('') || '<div class="vazio">Luz, água, internet, condomínio, IPTU… cadastre para lançar com um toque</div>'}</div>
+    <div class="cartao lista">${fixas.map((f) => { const lanc = doMes.find((g) => g.fixa === f.id); return `<div class="item"><button class="corpo toca" data-fixa="${f.id}" style="text-align:left"><div class="t">${esc(f.descricao)}</div><div class="meta">${esc(f.categoria)}${f.dia ? ' · dia ' + f.dia : ''} · ${reais(f.valor)}</div></button>${lanc ? '<span class="pilula g">lançada</span>' : `<button class="feito-btn" data-lanca="${f.id}">Lançar</button>`}</div>`; }).join('') || '<div class="vazio">Nenhuma conta fixa cadastrada</div>'}</div>
     <div class="botoes"><button class="botao largo" id="f-csv">${IC.enviar} Exportar planilha (CSV)</button></div>`;
   $('#f-ant').addEventListener('click', () => { MES_FIN = ant; DESENHA.financas(); });
   $('#f-prox').addEventListener('click', () => { MES_FIN = somaMeses(MES_FIN + '-01', 1).slice(0, 7); DESENHA.financas(); });
@@ -356,8 +382,7 @@ DESENHA.wifi = function () {
       <div class="meta nota" style="margin-top:2px">${esc([w.faixa, w.visitantes ? 'visitantes' : '', w.local].filter(Boolean).join(' · '))}</div></div><button class="botao peq" data-wf="${w.id}">Editar</button></div>
       <div class="campos" style="margin-top:10px">${campo('Senha', `<span class="segredo" data-senha="${w.id}">••••••••</span>`, true)}</div>
       <div class="botoes"><button class="botao peq" data-ver="${w.id}">Mostrar</button><button class="botao peq" data-copia="${w.id}">${IC.copiar} Copiar senha</button><button class="botao peq" data-copianome="${w.id}">Copiar nome</button></div></div>`).join('')
-    || '<div class="vazio">Cadastre as redes da casa (principal, visitantes, repetidores)</div>'}
-    <p class="nota">As senhas ficam no repositório privado de vocês. Para passar a senha a uma visita, use "Copiar senha".</p>`;
+    || '<div class="vazio">Nenhuma rede cadastrada</div>'}`;
   $('#sub-novo', el).addEventListener('click', () => formWifi(null));
   $$('[data-wf]', el).forEach((b) => b.addEventListener('click', () => formWifi(pega(b.dataset.wf))));
   $$('[data-ver]', el).forEach((b) => b.addEventListener('click', () => { const s = $(`[data-senha="${b.dataset.ver}"]`, el); const w = pega(b.dataset.ver); const vis = s.textContent !== '••••••••'; s.textContent = vis ? '••••••••' : (w.senha || '(sem senha)'); b.textContent = vis ? 'Mostrar' : 'Esconder'; }));
@@ -448,7 +473,7 @@ DESENHA.automacao = function () {
         <button class="app" id="au-add">${'<span class="app-ic novo">+</span>'}<span>Adicionar</span></button></div>
       <h2>Comandos <a class="mais" id="au-novo-cmd">+ Novo</a></h2>
       ${cs.length ? `<div class="cmds">${cs.map((c) => `<button class="cmd" data-cmd="${c.id}">${IC.raio}<span>${esc(c.nome)}</span></button>`).join('')}</div>`
-        : '<p class="nota" style="margin-top:0">Botões que rodam um Atalho do iPhone (ex.: "Ligar ar da sala").</p>'}`;
+        : '<div class="vazio">Nenhum comando</div>'}`;
     $('#au-add', el).addEventListener('click', catalogoApps);
     $('#au-novo-cmd', el).addEventListener('click', () => formComando(null));
     $$('[data-abre-app]', el).forEach((b) => b.addEventListener('click', () => abrirApp(pega(b.dataset.abreApp))));
@@ -527,7 +552,7 @@ function formAutom(a) {
 function formComando(c) {
   formulario(c ? 'Comando' : 'Novo comando', [
     { k: 'nome', r: 'Nome do botão', t: 'texto', obrig: true, ph: 'Ex.: Ligar ar da sala' },
-    { k: 'atalho', r: 'Nome do Atalho no iPhone', t: 'texto', ph: 'Igual ao nome do botão', dica: 'Crie antes no app Atalhos.' },
+    { k: 'atalho', r: 'Nome do Atalho no iPhone', t: 'texto', ph: 'Igual ao nome do botão', dica: 'Nome exato do atalho no app Atalhos' },
     { k: 'comodo', r: 'Cômodo', t: 'select', op: opComodos }, { k: 'item', r: 'Aparelho', t: 'select', op: () => [['', '—'], ...daCasa('item').map((i) => [i.id, i.nome])] },
   ], c || {}, (v) => { if (c) { Object.assign(c, v); salva(c, true); } else novo('comando', { ...v, ordem: daCasa('comando').length }); mudou(); }, c ? { aoApagar: () => apaga(c) } : {});
 }
@@ -539,9 +564,7 @@ DESENHA.seguranca = function () {
   const ds = daCasa('seguranca');
   const grupo = (tipo, titulo) => { const l = ds.filter((d) => d.tipoDisp === tipo); return l.length ? `<h2>${titulo}</h2><div class="cartao lista">${l.map((d) => `<div class="item"><button class="corpo toca" data-seg="${d.id}" style="text-align:left"><div class="t">${esc(d.nome)}</div><div class="meta">${esc([d.local, d.marca, d.app].filter(Boolean).join(' · '))}</div></button>${d.url ? `<button class="botao peq" data-abre-seg="${d.id}">Abrir app</button>` : ''}</div>`).join('')}</div>` : ''; };
   el.innerHTML = `${cabSub('Segurança', true)}
-    ${ds.length ? TIPOS_SEG.map(([k, t]) => grupo(k, t)).join('') : `<div class="cartao"><div class="t" style="font-weight:600">Pronto para quando instalar</div>
-      <p class="nota">Cadastre aqui o alarme, as câmeras e os sensores de janela quando tiver: local, marca, app, empresa de monitoramento e senha de pânico (fica no repositório privado). Cada um ganha um botão para abrir o app dele.</p></div>`}
-    <p class="nota">O app web não consegue ler os sensores sozinho. Se os sensores forem compatíveis com o app Casa (Apple Home), o próprio iPhone avisa quando uma janela fica aberta.</p>`;
+    ${ds.length ? TIPOS_SEG.map(([k, t]) => grupo(k, t)).join('') : '<div class="cartao lista"><div class="vazio">Nenhum dispositivo cadastrado</div></div>'}`;
   $('#sub-novo', el).addEventListener('click', () => formSeg(null));
   $$('[data-seg]', el).forEach((b) => b.addEventListener('click', () => formSeg(pega(b.dataset.seg))));
   $$('[data-abre-seg]', el).forEach((b) => b.addEventListener('click', () => abrirLink(pega(b.dataset.abreSeg).url)));
@@ -554,7 +577,7 @@ function formSeg(d) {
     { k: 'app', r: 'App que usa', t: 'texto' }, { k: 'url', r: 'Link do app', t: 'texto' },
     { k: 'empresa', r: 'Empresa de monitoramento / contato', t: 'texto', inteiro: true },
     { k: 'item', r: 'Aparelho', t: 'select', op: () => [['', '—'], ...daCasa('item').map((i) => [i.id, i.nome])] },
-    { k: 'nota', r: 'Notas (senhas, zonas, códigos)', t: 'area' },
+    { k: 'nota', r: 'Observações (senhas, zonas, códigos)', t: 'area' },
   ], d || { tipoDisp: 'camera' }, (v) => { if (d) { Object.assign(d, v); salva(d, true); } else novo('seguranca', v); mudou(); }, d ? { aoApagar: () => apaga(d) } : {});
 }
 
@@ -567,7 +590,7 @@ DESENHA.casas = function () {
       return `<div class="item" data-arrasta="${x.id}"><span class="alca-arrasta" aria-label="Arrastar">${IC_ALCA}</span>
       <button class="corpo toca" data-comodo="${x.id}" style="text-align:left"><div class="t">${esc(x.nome)}</div><div class="meta">${esc([R.itens.length ? plural(R.itens.length, 'aparelho', 'aparelhos') : '', R.rs.length ? plural(R.rs.length, 'rotina', 'rotinas') : '', R.limp.length ? plural(R.limp.length, 'limpeza', 'limpezas') : ''].filter(Boolean).join(' · ') || 'vazio')}</div></button>
       ${n ? `<span class="pilula ${R.nivel}">${esc(R.status)}</span>` : ''}<span class="seta">›</span></div>`; }).join('') || '<div class="vazio">Nenhum cômodo</div>'}</div>
-    ${comodos().length > 1 ? '<p class="nota">Segure ≡ e arraste para mudar a ordem.</p>' : ''}`;
+    `;
   $('#sub-novo', el).addEventListener('click', () => formulario('Novo cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], {}, (v) => { novo('comodo', { ...v, ordem: comodos().length }); mudou(); }));
   $$('[data-eco]', el).forEach((b) => b.addEventListener('click', () => { const x = pega(b.dataset.eco); formulario('Cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], x, (v) => { Object.assign(x, v); salva(x); }, { aoApagar: () => apaga(x) }); }));
   ligaArrastar($('#lista-comodos', el), reordenaIds);
@@ -628,16 +651,16 @@ DESENHA.ajustes = function () {
     <h2>Notificações</h2>
     <div class="cartao" id="aj-notif"></div>
     <h2>Cópia de segurança</h2>
-    <div class="cartao"><p class="nota" style="margin-top:0">O GitHub já guarda todas as versões do arquivo de dados. Aqui dá para baixar uma cópia de tudo (sem as fotos).</p>
+    <div class="cartao"><p class="nota" style="margin-top:0">Cópia de todos os dados, sem as fotos.</p>
       <div class="botoes"><button class="botao" id="aj-backup">${IC.enviar} Baixar cópia (JSON)</button></div></div>
     <h2>Este celular</h2>
-    <div class="cartao"><p class="nota" style="margin-top:0">Apaga os dados guardados neste celular e baixa tudo de novo do GitHub. Nada é apagado do outro celular.</p>
+    <div class="cartao"><p class="nota" style="margin-top:0">Recarrega os dados deste celular a partir do GitHub.</p>
       <div class="botoes"><button class="botao perigo" id="aj-limpar">Baixar tudo de novo</button></div></div>`;
   $('#aj-editar').addEventListener('click', () => formAjustes(false));
   desenhaNotif($('#aj-notif', el));
   $('#aj-codigo', el)?.addEventListener('click', () => {
     const cod = 'MC1:' + btoa(JSON.stringify({ repo: CFG.repo, chave: CFG.chave }));
-    const corpo = abreFolha('Código para o outro celular', '', `<p class="nota" style="margin-top:0">Mande este código só para a Camila (ele dá acesso aos dados da casa). No celular dela: Configurar › Colar código.</p>
+    const corpo = abreFolha('Código para o outro celular', '', `<p class="nota" style="margin-top:0">Código de acesso aos dados. Envie apenas a quem deve ter acesso.</p>
       <div class="campo" style="margin-top:10px"><div class="v segredo" style="font-size:12px">${esc(cod)}</div></div>
       <div class="botoes"><button class="botao principal largo" id="cod-copiar">${IC.copiar} Copiar código</button></div>`);
     $('#cod-copiar', corpo).addEventListener('click', () => copiar(cod, 'Código copiado'));
@@ -653,7 +676,7 @@ DESENHA.ajustes = function () {
 /* O celular se inscreve e a inscrição vai junto com os dados (registro "push"). Todo dia às 8h um robô do
    GitHub (no repositório de dados) lê a agenda e manda os avisos para cada inscrição. */
 const VAPID_PUBLICA = 'BMHOOGYbnNyDB-4n6uQbZ1WPrwJ0YLRqfD21yCw6Zg5PoOtmbsCUvZtQuwRf1Vfi3IHFHxoK-MnvBYmHixSDGWQ';
-const TIPOS_AVISO = [['hoje', 'Vence hoje'], ['atrasadas', 'Atrasadas'], ['comprar', 'Comprar antes'], ['lixo', 'Lixo (véspera)'], ['funcionarios', 'Quem vem hoje'], ['garantias', 'Garantias']];
+const TIPOS_AVISO = [['hoje', 'Vence hoje'], ['atrasadas', 'Atrasadas'], ['antecipado', 'Aviso antecipado'], ['comprar', 'Comprar antes'], ['lixo', 'Lixo (véspera)'], ['funcionarios', 'Equipe do dia'], ['garantias', 'Garantias']];
 const minhaInscricao = () => pega(lerPref('push-id'));
 function b64urlParaBytes(s) { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); }
 function estadoPush() {
@@ -672,12 +695,12 @@ function desenhaNotif(box) {
     instalar: 'Instale o app na Tela de Início e abra pelo ícone.',
     'sem-suporte': 'Precisa do iOS 16.4 ou mais novo.',
     negado: 'Bloqueadas. Libere em Ajustes do iPhone › Notificações › Casa.',
-    inativo: 'Avisos todo dia às 8h.',
+    inativo: 'Resumo diário às 8h.',
     ativo: '',
   }[st];
   box.innerHTML = `${txt ? `<p class="nota" style="margin:0 0 4px">${txt}</p>` : ''}
     ${st === 'ativo' ? `<div class="linhas-sw">${TIPOS_AVISO.map(([k, t]) => `<label class="sim-nao"><span>${t}</span><input type="checkbox" class="sw" data-aviso="${k}"${(ins.prefs || {})[k] !== false ? ' checked' : ''}></label>`).join('')}</div>
-      <p class="nota">Todo dia às 8h.</p>` : ''}
+      <p class="nota">Enviadas diariamente às 8h.</p>` : ''}
     <div class="botoes">
       ${st === 'inativo' ? '<button class="botao principal largo" id="push-ativar">Ativar notificações</button>' : ''}
       ${st === 'ativo' ? '<button class="botao peq" id="push-teste">Testar</button><button class="botao peq perigo" id="push-desativar">Desativar</button>' : ''}
@@ -698,7 +721,7 @@ function desenhaNotif(box) {
       salva(r, true);
       gravarPref('push-id', r.id);
       toast('Notificações ativadas'); desenhaNotif(box);
-    } catch (e) { toast('Não deu para ativar: ' + (e.message || e)); }
+    } catch (e) { toast('Falha ao ativar: ' + (e.message || e)); }
   });
   $('#push-teste', box)?.addEventListener('click', async () => {
     const reg = await navigator.serviceWorker.ready;
@@ -729,7 +752,7 @@ function formAjustes(primeiraVez) {
       // tudo o que já existe aqui sobe junto na primeira vez
       Object.keys(DB.regs).forEach((id) => (PEND[id] = 1)); salvaLocal();
       toast('Conectando…'); await sincroniza(true);
-      toast(SYNC.estado === 'ok' ? 'Sincronizado' : SYNC.erro || 'Não deu para conectar');
+      toast(SYNC.estado === 'ok' ? 'Sincronizado' : SYNC.erro || 'Falha na conexão');
     }
     desenhaTela(); mostraSync();
   }, { rotuloSalvar: 'Salvar' });
@@ -883,8 +906,8 @@ function resumoComodo(id) {
   const seg = daCasa('seguranca').filter((d) => d.comodo === id);
   const hist = daCasa('historico').filter((h) => h.comodo === id);
   const pend = atras.length + manutAb.length;
-  const status = atras.length ? `${plural(atras.length, 'atrasada', 'atrasadas')}` : manutAb.length ? plural(manutAb.length, 'conserto', 'consertos')
-    : hoje.length ? 'tem coisa hoje' : limpVenc.length ? `limpar: ${limpVenc.length}` : 'em dia';
+  const status = atras.length ? plural(atras.length, 'atrasada', 'atrasadas') : manutAb.length ? plural(manutAb.length, 'manutenção pendente', 'manutenções pendentes')
+    : hoje.length ? 'Pendente hoje' : limpVenc.length ? plural(limpVenc.length, 'limpeza vencida', 'limpezas vencidas') : 'Em dia';
   return { rs, atras, hoje, limp, limpVenc, itens, manut, manutAb, lista, apps, cmds, seg, hist, pend, status, nivel: pend ? 'v' : hoje.length || limpVenc.length ? 'a' : 'c' };
 }
 DESENHA.comodo = function () {
@@ -901,28 +924,28 @@ DESENHA.comodo = function () {
   const rsOrd = R.rs.slice().sort((a, b) => (a.prox || '9999').localeCompare(b.prox || '9999'));
   el.innerHTML = `<button class="voltar" id="cm-voltar">‹ Voltar</button>
     <div class="titulo-linha"><h1>${esc(c.nome)}</h1><button class="mais-btn" id="cm-novo" aria-label="Adicionar">+</button></div>
-    <p class="sub">${esc(R.status === 'em dia' ? 'Tudo em dia' : maiuscula(R.status))}</p>
+    <p class="sub">${esc(maiuscula(R.status))}</p>
     ${sec('Rotinas', rsOrd.length ? `<div class="cartao lista">${rsOrd.map((x) => linhaRotina(x, { feito: x.prox && diasAte(x.prox) <= 0 })).join('')}</div>` : '')}
-    ${sec('Consertos em aberto', R.manutAb.length ? `<div class="cartao lista">${R.manutAb.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : '')}
+    ${sec('Manutenção pendente', R.manutAb.length ? `<div class="cartao lista">${R.manutAb.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : '')}
     ${sec('Aparelhos e manuais', R.itens.length ? `<div class="cartao lista">${R.itens.map(itemLinha).join('')}</div>` : '')}
     ${sec('Automação', R.apps.length || R.cmds.length ? `<div class="cartao">${R.apps.length ? `<div class="grade-apps">${R.apps.map((a) => `<button class="app" data-app-abre="${a.id}">${iconeApp(a)}<span>${esc(a.nome)}</span></button>`).join('')}</div>` : ''}
       ${R.cmds.length ? `<div class="cmds">${R.cmds.map((x) => `<button class="cmd" data-cmd-roda="${x.id}">${IC.raio}<span>${esc(x.nome)}</span></button>`).join('')}</div>` : ''}</div>` : '')}
     ${sec('Segurança', R.seg.length ? `<div class="cartao lista">${R.seg.map((d) => `<button class="item toca" data-seg="${d.id}"><div class="corpo"><div class="t">${esc(d.nome)}</div><div class="meta">${esc([d.marca, d.app].filter(Boolean).join(' · '))}</div></div><span class="seta">›</span></button>`).join('')}</div>` : '')}
-    ${sec('Limpeza', R.limp.length ? `<div class="cartao lista">${R.limp.map((t) => `<div class="item"><button class="marcar ${tarefaVence(t) ? '' : 'on'}" data-limp-feita="${t.id}" aria-label="Feito"></button><button class="corpo toca" data-limp="${t.id}" style="text-align:left"><div class="t">${esc(t.texto)}</div><div class="meta">a cada ${plural(t.cada || 7, 'dia', 'dias')}${t.ultima ? ' · feito ' + quando(t.ultima).toLowerCase() : ''}</div></button></div>`).join('')}</div>` : '')}
-    ${sec('Falta / afazeres', R.lista.length ? `<div class="cartao lista">${R.lista.map(linhaLista).join('')}</div>` : '')}
-    ${sec('Histórico', R.hist.length || R.manut.length > R.manutAb.length ? `<div class="cartao lista">${[...R.hist.map((h) => ({ d: h.data, t: h.titulo, m: [h.quem, h.custo ? reais(h.custo) : ''].filter(Boolean).join(' · ') })), ...R.manut.filter((m) => m.status === 'resolvido').map((m) => ({ d: m.data, t: m.titulo, m: 'conserto' }))]
+    ${sec('Limpeza', R.limp.length ? `<div class="cartao lista">${R.limp.map((t) => `<div class="item"><button class="marcar ${tarefaVence(t) ? '' : 'on'}" data-limp-feita="${t.id}" aria-label="Feito"></button><button class="corpo toca" data-limp="${t.id}" style="text-align:left"><div class="t">${esc(t.texto)}</div><div class="meta">${textoCada(t.cada)}${t.ultima ? ' · última ' + dataCurta(t.ultima) : ''}</div></button></div>`).join('')}</div>` : '')}
+    ${sec('Pendências', R.lista.length ? `<div class="cartao lista">${R.lista.map(linhaLista).join('')}</div>` : '')}
+    ${sec('Histórico', R.hist.length || R.manut.length > R.manutAb.length ? `<div class="cartao lista">${[...R.hist.map((h) => ({ d: h.data, t: h.titulo, m: [h.quem, h.custo ? reais(h.custo) : ''].filter(Boolean).join(' · ') })), ...R.manut.filter((m) => m.status === 'resolvido').map((m) => ({ d: m.data, t: m.titulo, m: 'manutenção' }))]
       .sort((a, b) => (b.d || '').localeCompare(a.d || '')).slice(0, 8).map((h) => `<div class="item"><div class="corpo"><div class="t">${esc(h.t)}</div><div class="meta">${esc([dataBR(h.d), h.m].filter(Boolean).join(' · '))}</div></div></div>`).join('')}</div>` : '')}
-    ${!R.rs.length && !R.itens.length && !R.limp.length && !R.manut.length && !R.apps.length && !R.seg.length ? '<div class="vazio">Nada ligado a este cômodo ainda. Toque em +</div>' : ''}
-    <div class="botoes"><button class="botao largo" id="cm-editar">Renomear ou apagar cômodo</button></div>`;
+    ${!R.rs.length && !R.itens.length && !R.limp.length && !R.manut.length && !R.apps.length && !R.seg.length ? '<div class="vazio">Nenhum registro neste cômodo</div>' : ''}
+    <div class="botoes"><button class="botao largo" id="cm-editar">Editar cômodo</button></div>`;
   ligaMinis(el); ligaLinhasLista(el); ligaManut(el);
   $('#cm-voltar', el).addEventListener('click', () => vai(VOLTA_COMODO));
   $('#cm-editar', el).addEventListener('click', () => formulario('Cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], c, (v) => { Object.assign(c, v); salva(c); }, { aoApagar: () => apaga(c) }));
   $('#cm-novo', el).addEventListener('click', () => {
     const ops = [['item', IC.caixa, 'Aparelho ou manual', () => formItem(null, { comodo: c.id })],
-      ['manut', IC.ferramenta, 'Conserto', () => formManut(null, { comodo: c.id })],
+      ['manut', IC.ferramenta, 'Manutenção', () => formManut(null, { comodo: c.id })],
       ['rot', IC.agenda, 'Rotina', () => { formRotina(null); const s = $('#folha [data-k="comodo"]'); if (s) (s.matches('select') ? s : s.querySelector('select')).value = c.id; }],
       ['limp', IC.vassoura, 'Limpeza', () => formLimpeza(null, { comodo: c.id })],
-      ['falta', IC.arquivo, 'Falta ou afazer', () => formulario('Falta na casa', [{ k: 'texto', r: 'O quê', t: 'texto', obrig: true, inteiro: true }, { k: 'lista', r: 'Lista', t: 'select', op: LISTAS }], { lista: 'falta' }, (v) => { novo('lista', { ...v, comodo: c.id, feito: false }); mudou(); })]];
+      ['lista', IC.arquivo, 'Item de lista ou tarefa', () => formulario('Novo item', [{ k: 'texto', r: 'Descrição', t: 'texto', obrig: true, inteiro: true }, { k: 'lista', r: 'Lista', t: 'select', op: LISTAS }, { k: 'pessoa', r: 'Para quem (tarefas)', t: 'select', op: () => [['', '—'], ...equipe().map((p) => [p.id, p.nome])] }], { lista: 'casa' }, (v) => { novo('lista', { ...v, comodo: c.id, feito: false }); mudou(); })]];
     const f = abreFolha('Adicionar', esc(c.nome), `<div class="cartao lista">${ops.map(([k, ic, tx]) => `<button class="item toca" data-add="${k}"><span class="ic-linha">${ic}</span><div class="corpo"><div class="t">${tx}</div></div><span class="seta">›</span></button>`).join('')}</div>`);
     $$('[data-add]', f).forEach((b) => b.addEventListener('click', () => { const op = ops.find((o) => o[0] === b.dataset.add); fechaFolha(); setTimeout(op[3], 60); }));
   });

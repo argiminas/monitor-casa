@@ -197,7 +197,7 @@ function proxima(r) {
 }
 function ocorrencias(r, de, ate) {
   const out = []; let p = proxima(r); let g = 0;
-  while (p && p <= ate && g++ < 400) {
+  while (p && p <= ate && g++ < 5000) {
     if (p >= de) out.push(p);
     if ((r.rec || {}).tipo === 'semana') { let d = somaDias(p, 1); for (let i = 0; i < 8 && !r.rec.dias.includes(dataObj(d).getDay()); i++) d = somaDias(d, 1); p = d; }
     else if ((r.rec || {}).tipo === 'unica') break;
@@ -206,6 +206,18 @@ function ocorrencias(r, de, ate) {
   return out;
 }
 const rotinas = () => daCasa('rotina').map((r) => ({ r, prox: proxima(r) }));
+// funcionários: dias de trabalho pela periodicidade (registros antigos: só os dias da semana)
+const recPessoa = (p) => p.rec || { tipo: 'semana', dias: p.dias || [] };
+function visitas(p, de, ate) {
+  if (p.papel !== 'funcionario') return [];
+  const rec = recPessoa(p); if (!rec.tipo || rec.tipo === 'unica') return [];
+  return ocorrencias({ rec, inicio: p.inicio || hojeIso(), ativa: true }, de, ate);
+}
+const vemNoDia = (p, d) => visitas(p, d, d).length > 0;
+const equipe = () => daCasa('pessoa').filter((p) => p.papel === 'funcionario').sort((a, b) => a.nome.localeCompare(b.nome));
+const ehFaxina = (p) => !!p && /faxin|diarist|limpeza|dom[eé]stic/i.test(p.funcao || '');
+// listas antigas: "Falta na casa" entra em "Para a casa"; pedidos da faxina viram Tarefas
+function migraListas() { daCasa('lista').forEach((x) => { const l = { falta: 'casa', faxina: 'afazeres' }[x.lista]; if (l) { x.lista = l; salva(x, true); } }); }
 
 function concluiRotina(r, v) {
   const data = v.data || hojeIso();
@@ -222,7 +234,7 @@ function concluiRotina(r, v) {
 const CATEGORIAS = ['Utilidades', 'Piscina', 'Jardim', 'Pragas', 'Climatização', 'Energia', 'Cozinha', 'Limpeza pesada', 'Conservação', 'Outros'];
 const CAT_GASTO = ['Funcionários', 'Gás', 'Piscina', 'Jardim', 'Pragas', 'Manutenção', 'Limpeza', 'Contas (luz, água, internet)', 'Compras', 'Obras', 'Outros'];
 const CAT_GASTO_DE = { Utilidades: 'Gás', Piscina: 'Piscina', Jardim: 'Jardim', Pragas: 'Pragas', 'Climatização': 'Manutenção', Energia: 'Manutenção', Cozinha: 'Manutenção', 'Limpeza pesada': 'Limpeza', 'Conservação': 'Obras', Outros: 'Outros' };
-const LISTAS = [['compras', 'Compras'], ['casa', 'Para a casa'], ['falta', 'Falta na casa'], ['afazeres', 'Afazeres']];
+const LISTAS = [['compras', 'Compras'], ['casa', 'Para a casa'], ['afazeres', 'Tarefas']];
 
 const COMODOS_PADRAO = ['Sala', 'Cozinha', 'Lavanderia', 'Suíte', 'Quarto 2', 'Quarto 3', 'Banheiro social', 'Escritório', 'Área gourmet', 'Garagem', 'Piscina', 'Jardim', 'Calçada', 'Área técnica'];
 // [categoria, nome, recorrência, insumos, avisar N dias antes, cômodo, extras]

@@ -319,3 +319,7 @@ input.sw:checked, .f input.sw:checked { background: var(--cor) radial-gradient(c
 .ic-linha { display: flex; width: 34px; height: 34px; border-radius: 10px; background: var(--cinza-cl); align-items: center; justify-content: center; flex-shrink: 0; color: var(--cor); }
 .ic-linha svg { width: 18px; height: 18px; }
 .cal .pts i.m { background: var(--ambar); }
+
+.cal .pts i.f { background: var(--cinza-med); }
+.add-rapido .add-sel { flex: 0 0 auto; width: auto; max-width: 112px; }
+.ic-linha svg, .ic-mini svg { stroke: var(--cor); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

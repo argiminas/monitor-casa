@@ -1,7 +1,7 @@
 /* monitor-casa — base: utilidades, folha (janela de baixo), formulários, fotos/arquivos, leitor de PDF, calendário (.ics) */
 'use strict';
 
-const VERSAO_APP = 'mc-v13';
+const VERSAO_APP = 'mc-v14';
 const params = new URLSearchParams(location.search);
 // ?teste=caio ou ?teste=camila → modo de teste no PC: sem GitHub, cada aba é "um celular" e os dois
 // sincronizam por um "GitHub de mentira" guardado no próprio navegador.
@@ -84,7 +84,7 @@ let toastT;
 function toast(txt, ms = 2600) { const t = $('#toast'); t.textContent = txt; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 async function copiar(txt, aviso = 'Copiado') {
   try { await navigator.clipboard.writeText(txt); toast(aviso); }
-  catch { const a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); toast(aviso); } catch { toast('Não deu para copiar'); } a.remove(); }
+  catch { const a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); toast(aviso); } catch { toast('Não foi possível copiar'); } a.remove(); }
 }
 function abrirLink(url) { if (url) window.open(url, '_blank', 'noopener'); }
 function telLink(t) { const d = digitos(t); return d ? 'tel:' + d : ''; }
@@ -199,58 +199,62 @@ function campoForm(c, val) {
     case 'semana': return `<div class="${cls}">${rot}<div class="semana-sel" data-k="${c.k}">${SEM_CURTA.map((s, i) => `<button data-d="${i}" class="${(val || []).includes(i) ? 'on' : ''}" aria-label="${SEMANA[i]}">${s}</button>`).join('')}</div>${dica}</div>`;
     case 'simnao': return `<div class="${cls}"><label class="sim-nao" data-k="${c.k}"><span>${esc(c.r)}</span><input type="checkbox" class="sw"${val ? ' checked' : ''}></label>${dica}</div>`;
     case 'fotos': case 'arquivos': return `<div class="${cls}">${rot}<div class="anexos" data-k="${c.k}"></div>${dica}</div>`;
-    case 'recorrencia': return formRecorrencia(c.k, val || {});
+    case 'recorrencia': return formRecorrencia(c.k, val || {}, c.r);
     default: return `<div class="${cls}">${rot}<input data-k="${c.k}" value="${esc(val)}"${ph}${c.t === 'tel' ? ' inputmode="tel"' : ''}>${dica}</div>`;
   }
 }
 
-// --- recorrência (quando a rotina se repete)
-function formRecorrencia(k, r) {
-  const tipo = r.tipo || 'meses';
+// --- periodicidade (rotinas, manutenções, funcionários) e aviso antecipado
+const PERIODOS = [['unica', 'Não se repete'], ['d1', 'Diária'], ['semana', 'Semanal'], ['s2', 'Quinzenal'], ['m1', 'Mensal'], ['m2', 'Bimestral'], ['m3', 'Trimestral'], ['m6', 'Semestral'], ['m12', 'Anual'], ['outra', 'Outra']];
+const ANTECEDENCIA = [['0', 'Sem aviso antecipado'], ['1', '1 dia antes'], ['2', '2 dias antes'], ['3', '3 dias antes'], ['5', '5 dias antes'], ['7', '1 semana antes'], ['15', '15 dias antes'], ['30', '30 dias antes']];
+const textoAntecedencia = (n) => (ANTECEDENCIA.find((x) => x[0] === String(n || 0)) || ['', n + ' dias antes'])[1];
+function periodoDe(r) {
+  const n = r.n || 1;
+  if (!r.tipo || r.tipo === 'unica') return 'unica';
+  if (r.tipo === 'semana' || (r.tipo === 'semanas' && n === 1)) return 'semana';
+  if (r.tipo === 'dias' && n === 1) return 'd1';
+  if (r.tipo === 'semanas' && n === 2) return 's2';
+  if (r.tipo === 'meses' && [1, 2, 3, 6, 12].includes(n)) return 'm' + n;
+  return 'outra';
+}
+function formRecorrencia(k, r, rotulo) {
+  const p = periodoDe(r);
+  const dias = r.tipo === 'semana' ? (r.dias || []) : [];
   return `<div class="f inteiro" data-k="${k}" data-rec>
-    <label>Repete</label>
-    <div class="form" style="margin:0">
-      <div class="f"><select data-rec-tipo>
-        ${[['dias', 'A cada N dias'], ['semanas', 'A cada N semanas'], ['meses', 'A cada N meses'], ['semana', 'Dias da semana'], ['unica', 'Uma vez só']]
-          .map(([a, b]) => `<option value="${a}"${a === tipo ? ' selected' : ''}>${b}</option>`).join('')}
-      </select></div>
-      <div class="f" data-rec-n-box><input data-rec-n inputmode="numeric" value="${esc(r.n || 1)}" placeholder="N"></div>
-    </div>
-    <div data-rec-semana-box style="margin-top:8px"><div class="semana-sel">${SEM_CURTA.map((s, i) => `<button data-d="${i}" class="${(r.dias || []).includes(i) ? 'on' : ''}">${s}</button>`).join('')}</div></div>
-    <label class="sim-nao" data-rec-fixa-box style="margin-top:8px"><span>Datas fixas no calendário<small>Desligado: conta a partir da última vez feita</small></span><input type="checkbox" class="sw" data-rec-fixa${r.fixa ? ' checked' : ''}></label>
+    <label>${esc(rotulo || 'Periodicidade')}</label>
+    <select data-rec-p>${PERIODOS.map(([a, b]) => `<option value="${a}"${a === p ? ' selected' : ''}>${b}</option>`).join('')}</select>
+    <div data-rec-semana-box style="margin-top:8px"><div class="semana-sel">${SEM_CURTA.map((s, i) => `<button data-d="${i}" class="${dias.includes(i) ? 'on' : ''}">${s}</button>`).join('')}</div></div>
+    <div class="form" data-rec-outra-box style="margin:8px 0 0"><div class="f"><input data-rec-n inputmode="numeric" value="${esc(p === 'outra' ? r.n || 1 : 1)}" placeholder="A cada"></div>
+      <div class="f"><select data-rec-u>${[['dias', 'dias'], ['semanas', 'semanas'], ['meses', 'meses']].map(([a, b]) => `<option value="${a}"${a === (p === 'outra' ? r.tipo : 'meses') ? ' selected' : ''}>${b}</option>`).join('')}</select></div></div>
   </div>`;
 }
 function ligaRecorrencia(corpo, k) {
   const box = $(`[data-k="${k}"][data-rec]`, corpo);
   const atualiza = () => {
-    const t = $('[data-rec-tipo]', box).value;
-    $('[data-rec-n-box]', box).style.display = ['dias', 'semanas', 'meses'].includes(t) ? '' : 'none';
-    $('[data-rec-semana-box]', box).style.display = t === 'semana' ? '' : 'none';
-    $('[data-rec-fixa-box]', box).style.display = ['dias', 'semanas', 'meses'].includes(t) ? '' : 'none';
+    const p = $('[data-rec-p]', box).value;
+    $('[data-rec-semana-box]', box).style.display = p === 'semana' ? '' : 'none';
+    $('[data-rec-outra-box]', box).style.display = p === 'outra' ? '' : 'none';
   };
-  $('[data-rec-tipo]', box).addEventListener('change', atualiza);
+  $('[data-rec-p]', box).addEventListener('change', atualiza);
   atualiza();
 }
+// semanal sem dias marcados: {tipo:'semana', dias:[]} (quem usa decide; ver recSemDias)
 function leRecorrencia(corpo, k) {
   const box = $(`[data-k="${k}"][data-rec]`, corpo);
-  return {
-    tipo: $('[data-rec-tipo]', box).value,
-    n: Math.max(1, parseInt($('[data-rec-n]', box).value, 10) || 1),
-    dias: $$('[data-rec-semana-box] button.on', box).map((b) => +b.dataset.d),
-    fixa: $('[data-rec-fixa]', box).checked,
-  };
+  const p = $('[data-rec-p]', box).value;
+  if (p === 'unica') return { tipo: 'unica' };
+  if (p === 'semana') return { tipo: 'semana', dias: $$('[data-rec-semana-box] button.on', box).map((b) => +b.dataset.d) };
+  if (p === 'outra') return { tipo: $('[data-rec-u]', box).value, n: Math.max(1, parseInt($('[data-rec-n]', box).value, 10) || 1), fixa: true };
+  return { tipo: { d: 'dias', s: 'semanas', m: 'meses' }[p[0]], n: +p.slice(1), fixa: true };
 }
+// para rotinas e manutenções: semanal sem dias = a cada 7 dias a partir da data escolhida
+const recSemDias = (rec) => (rec && rec.tipo === 'semana' && !(rec.dias || []).length ? { tipo: 'semanas', n: 1, fixa: true } : rec);
 function textoRecorrencia(r) {
-  if (!r) return '';
-  const n = r.n || 1;
-  switch (r.tipo) {
-    case 'dias': return n === 1 ? 'Todo dia' : `A cada ${n} dias`;
-    case 'semanas': return n === 1 ? 'Toda semana' : `A cada ${n} semanas`;
-    case 'meses': return n === 1 ? 'Todo mês' : n === 12 ? 'Uma vez por ano' : n === 6 ? 'A cada 6 meses' : `A cada ${n} meses`;
-    case 'semana': return (r.dias || []).length ? (r.dias || []).slice().sort().map((d) => SEM_3[d]).join(', ') : 'Escolha os dias';
-    case 'unica': return 'Uma vez';
-    default: return '';
-  }
+  if (!r || !r.tipo) return '';
+  const p = periodoDe(r);
+  if (p === 'semana') return r.tipo === 'semana' && (r.dias || []).length ? 'Semanal (' + r.dias.slice().sort().map((d) => SEM_3[d]).join(', ') + ')' : 'Semanal';
+  if (p !== 'outra') return PERIODOS.find((x) => x[0] === p)[1];
+  return `A cada ${r.n} ${r.tipo}`;
 }
 
 // ------------------------------------------------------------ fotos e arquivos (manuais, notas, comprovantes)
