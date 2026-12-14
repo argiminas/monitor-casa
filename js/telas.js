@@ -375,6 +375,88 @@ function formItemLista(x) {
     { k: 'comodo', r: 'Cômodo', t: 'select', op: opComodos },
     { k: 'nota', r: 'Nota', t: 'area' },
   ], x, (v) => { Object.assign(x, v); salva(x); }, { meta: `Adicionado por ${esc(x.criadoPor || '—')}`, aoApagar: () => apaga(x) });
+  if (x.lista !== 'afazeres') {
+    const corpo = $('#folha-corpo'); const p = x.produto && pega(x.produto);
+    const b = document.createElement('button'); b.className = 'botao largo'; b.style.marginTop = '8px';
+    b.textContent = p ? 'Ver produto' : 'Guardar como produto';
+    b.addEventListener('click', () => p ? formProduto(p, x.lista) : formulario('Novo produto', [
+      { k: 'nome', r: 'Produto', t: 'texto', obrig: true }, { k: 'marca', r: 'Marca', t: 'texto' },
+      { k: 'opcoes', r: 'Sabores / modelos', t: 'texto', inteiro: true, ph: 'Ex.: Clear, Limão, Maçã', dica: 'Separe por vírgula.' }, { k: 'fotos', r: 'Foto', t: 'fotos' },
+    ], { nome: x.texto, fotos: x.fotos || [] }, (v) => { const np = novo('produto', v); x.produto = np.id; salva(x); toast('Produto guardado'); }));
+    ($('.botoes', corpo) || corpo).appendChild(b);
+  }
+}
+// ------------------------------------------------------------ PRODUTOS (itens prontos para as listas: marca, sabores/modelos, foto)
+const IC_PRODUTOS = '<svg viewBox="0 0 24 24"><path d="M4.5 8.5h15l-1.4 11.2a1.5 1.5 0 0 1-1.5 1.3H7.4a1.5 1.5 0 0 1-1.5-1.3L4.5 8.5z"/><path d="M8.5 11V7a3.5 3.5 0 0 1 7 0v4"/></svg>';
+const opcoesDe = (p) => String(p.opcoes || '').split(',').map((s) => s.trim()).filter(Boolean);
+const nomeProduto = (p, op) => [p.nome, p.marca, op].filter(Boolean).join(' ');
+const produtos = () => daCasa('produto').sort((a, b) => nomeProduto(a).localeCompare(nomeProduto(b)));
+function achaProdutos(q) {
+  const n = semAcento(q.trim().toLowerCase()); if (!n) return produtos();
+  return produtos().filter((p) => semAcento(`${nomeProduto(p)} ${p.opcoes || ''}`.toLowerCase()).includes(n));
+}
+function linhaProduto(p) {
+  const ops = opcoesDe(p);
+  return `<div class="item"><button class="corpo toca" data-prod="${p.id}" style="text-align:left;display:flex;align-items:center;gap:12px">
+    ${(p.fotos || [])[0] ? `<img class="mini prod" data-mini="${esc(p.fotos[0].c)}" alt="">` : `<span class="mini prod vazia">${IC_PRODUTOS}</span>`}
+    <span><div class="t">${esc([p.nome, p.marca].filter(Boolean).join(' · '))}</div>${ops.length ? `<div class="meta">${esc(ops.join(', '))}</div>` : ''}</span></button>
+    <button class="botao peq" data-ed-prod="${p.id}">Editar</button></div>`;
+}
+function ligaMinis(box) { $$('img[data-mini]', box).forEach((img) => miniatura(img.dataset.mini).then((u) => { if (u) img.src = u; })); }
+// folha com todos os produtos: tocar = escolher sabor/modelo e mandar para a lista
+function abreProdutos(lista, busca = '') {
+  const corpo = abreFolha('Produtos', '', `<div class="form" style="margin-bottom:10px"><div class="f inteiro"><input type="search" id="pr-busca" placeholder="Procurar…" value="${esc(busca)}"></div></div>
+    <div id="pr-res"></div><div class="botoes"><button class="botao largo" id="pr-novo">+ Novo produto</button></div>`);
+  const res = $('#pr-res', corpo);
+  const desenha = () => {
+    const ps = achaProdutos($('#pr-busca', corpo).value);
+    res.innerHTML = `<div class="cartao lista">${ps.map(linhaProduto).join('') || `<div class="vazio">${produtos().length ? 'Nada encontrado' : 'Cadastre os produtos que vocês sempre compram'}</div>`}</div>`;
+    ligaMinis(res);
+    $$('[data-prod]', res).forEach((b) => b.addEventListener('click', () => escolheProduto(pega(b.dataset.prod), lista)));
+    $$('[data-ed-prod]', res).forEach((b) => b.addEventListener('click', () => formProduto(pega(b.dataset.edProd), lista)));
+  };
+  $('#pr-busca', corpo).addEventListener('input', desenha);
+  $('#pr-novo', corpo).addEventListener('click', () => formProduto(null, lista, $('#pr-busca', corpo).value.trim()));
+  desenha();
+}
+function escolheProduto(p, lista) {
+  const ops = opcoesDe(p);
+  const adiciona = (escolhidas, qtd) => {
+    (escolhidas.length ? escolhidas : ['']).forEach((op) => novo('lista', { lista, texto: nomeProduto(p, op), qtd, produto: p.id, opcao: op, fotos: (p.fotos || []).slice(0, 1), feito: false }));
+    mudou(); toast(escolhidas.length > 1 ? `${escolhidas.length} itens na lista` : 'Na lista');
+  };
+  if (!ops.length) { adiciona([], ''); fechaFolha(); return; }
+  const corpo = abreFolha(nomeProduto(p), '', `${(p.fotos || [])[0] ? `<img class="foto-prod" data-mini="${esc(p.fotos[0].c)}" alt="">` : ''}
+    <div class="rotulo" style="color:var(--cinza-med);margin:4px 0 8px">${esc(p.opcaoNome || 'Qual?')}</div>
+    <div class="chips" style="flex-wrap:wrap">${ops.map((o) => `<button class="chip" data-op="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+    <div class="form" style="margin-top:6px"><div class="f inteiro"><label>Quantidade</label><input id="pr-qtd" placeholder="Ex.: 2" inputmode="text"></div></div>
+    <div class="botoes"><button class="botao principal largo" id="pr-add" disabled>Adicionar à lista</button></div>`, { aoFechar: () => desenhaTela() });
+  ligaMinis(corpo);
+  const marcadas = () => $$('[data-op].on', corpo).map((b) => b.dataset.op);
+  $$('[data-op]', corpo).forEach((b) => b.addEventListener('click', () => { b.classList.toggle('on'); const n = marcadas().length; $('#pr-add', corpo).disabled = !n; $('#pr-add', corpo).textContent = n > 1 ? `Adicionar ${n} à lista` : 'Adicionar à lista'; }));
+  $('#pr-add', corpo).addEventListener('click', () => { adiciona(marcadas(), $('#pr-qtd', corpo).value.trim()); fechaFolha(); });
+}
+function formProduto(p, lista, nomeInicial = '') {
+  formulario(p ? 'Produto' : 'Novo produto', [
+    { k: 'nome', r: 'Produto', t: 'texto', obrig: true, ph: 'Ex.: Detergente' },
+    { k: 'marca', r: 'Marca', t: 'texto', ph: 'Ex.: Ypê' },
+    { k: 'opcoes', r: 'Sabores / modelos', t: 'texto', inteiro: true, ph: 'Ex.: Clear, Limão, Maçã', dica: 'Separe por vírgula.' },
+    { k: 'fotos', r: 'Foto', t: 'fotos' },
+    { k: 'nota', r: 'Nota', t: 'area', ph: 'Ex.: onde comprar, tamanho' },
+  ], p || { nome: nomeInicial }, (v) => {
+    if (p) { Object.assign(p, v); salva(p); } else novo('produto', v);
+    mudou(); setTimeout(() => abreProdutos(lista), 350);
+  }, p ? { aoApagar: () => apaga(p) } : {});
+}
+// sugestões enquanto digita na lista
+function sugereProdutos(el, lista) {
+  const inp = $('#add-texto', el); const box = $('#pr-sug', el); if (!inp || !box) return;
+  inp.addEventListener('input', () => {
+    const q = inp.value.trim();
+    const ps = q.length >= 2 ? achaProdutos(q).slice(0, 6) : [];
+    box.innerHTML = ps.map((p) => `<button type="button" class="chip" data-sug="${p.id}">${esc(nomeProduto(p))}</button>`).join('');
+    $$('[data-sug]', box).forEach((b) => b.addEventListener('click', () => { inp.value = ''; box.innerHTML = ''; escolheProduto(pega(b.dataset.sug), lista); }));
+  });
 }
 DESENHA.listas = function () {
   const el = $('#t-listas');
@@ -385,7 +467,8 @@ DESENHA.listas = function () {
   const ph = { compras: 'Adicionar às compras', casa: 'Ex.: lâmpada, filtro, produto de limpeza', falta: 'Ex.: cadeira da varanda', afazeres: 'Ex.: chamar o eletricista' }[ABA_LISTA];
   el.innerHTML = `<h1>Listas</h1>
     <div class="segm">${LISTAS.map(([k, t]) => { const n = da(k).filter((x) => !x.feito).length; return `<button data-lista="${k}" class="${ABA_LISTA === k ? 'on' : ''}">${t}${n ? ` (${n})` : ''}</button>`; }).join('')}</div>
-    <form class="add-rapido" id="add-lista"><input id="add-texto" placeholder="${esc(ph)}" enterkeyhint="done" autocomplete="off"><button>+</button></form>
+    <form class="add-rapido" id="add-lista"><input id="add-texto" placeholder="${esc(ph)}" enterkeyhint="done" autocomplete="off">${ABA_LISTA !== 'afazeres' ? `<button type="button" class="prod-btn" id="abre-prod" aria-label="Produtos">${IC_PRODUTOS}</button>` : ''}<button>+</button></form>
+    <div class="chips" id="pr-sug" style="margin-top:-6px"></div>
     <div class="cartao lista">${abertos.map(linhaLista).join('') || '<div class="vazio">Lista vazia</div>'}</div>
     ${feitos.length ? `<h2>${ABA_LISTA === 'afazeres' ? 'Feitos' : 'Comprados'} (${feitos.length}) <a class="mais" id="limpa-feitos">Limpar</a></h2><div class="cartao lista">${feitos.slice(0, 30).map(linhaLista).join('')}</div>` : ''}
     ${ABA_LISTA === 'compras' && abertos.length ? `<div class="botoes"><button class="botao largo" id="envia-lista">${IC.enviar} Mandar a lista (WhatsApp)</button></div>` : ''}`;
@@ -396,6 +479,8 @@ DESENHA.listas = function () {
     novo('lista', { lista: ABA_LISTA, texto: t, feito: false });
     inp.value = ''; DESENHA.listas(); $('#add-texto').focus();
   });
+  $('#abre-prod', el)?.addEventListener('click', () => abreProdutos(ABA_LISTA));
+  sugereProdutos(el, ABA_LISTA);
   $('#limpa-feitos', el)?.addEventListener('click', () => { if (confirm('Tirar da lista os itens marcados? (nos dois celulares)')) { feitos.forEach((x) => { x.apagado = true; salva(x, true); }); mudou(); } });
   $('#envia-lista', el)?.addEventListener('click', () => compartilhaTexto(`Compras (${casaAtual().nome}):\n` + abertos.map((x) => `• ${x.texto}${x.qtd ? ' (' + x.qtd + ')' : ''}`).join('\n'), 'Compras'));
   ligaLinhasLista(el);
