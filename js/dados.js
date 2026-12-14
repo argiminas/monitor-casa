@@ -263,9 +263,7 @@ const LIMPEZA_PADRAO = [
   ['Quarto 2', 'Tirar o pó e chão', 7], ['Quarto 3', 'Tirar o pó e chão', 7],
   ['Lavanderia', 'Tanque e chão', 7], ['Área gourmet', 'Churrasqueira e bancada', 15],
 ];
-const AUTOMACAO_PADRAO = [
-  ['LG ThinQ', 'Eletrodomésticos LG'], ['SmartThings', 'Samsung'], ['Winker', 'Condomínio / portaria'], ['Daikin Onecta', 'Ar-condicionado Daikin'],
-];
+const AUTOMACAO_PADRAO = [['LG ThinQ', '993504342'], ['SmartThings', '1222822904'], ['Winker', '1121080703'], ['Daikin Smart AC', '1557849398']];
 const lojaApp = (nome) => `https://apps.apple.com/br/search?term=${encodeURIComponent(nome)}`;
 
 function criaCasa(nome, comModelos) {
@@ -279,7 +277,7 @@ function criaCasa(nome, comModelos) {
       novo('rotina', { casa: casa.id, nome: nomeR, categoria, rec, insumos, aviso, comodo: idComodo[comodo] || '', inicio: '', ativa: true, responsavel: '', ...extra });
     });
     LIMPEZA_PADRAO.forEach(([c, t, n]) => novo('limpeza', { casa: casa.id, comodo: idComodo[c] || '', texto: t, cada: n }));
-    AUTOMACAO_PADRAO.forEach(([n, d], i) => novo('automacao', { casa: casa.id, nome: n, desc: d, url: lojaApp(n), ordem: i }));
+    AUTOMACAO_PADRAO.forEach(([n, loja], i) => novo('automacao', { casa: casa.id, nome: n, loja, desc: '', url: '', ordem: i }));
   }
   mudou();
   return casa;

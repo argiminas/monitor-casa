@@ -16,7 +16,7 @@ DESENHA.mais = function () {
     ${mod('manut', IC.ferramenta, 'Manutenção e histórico', abertas ? plural(abertas, 'em aberto', 'em aberto') : 'Consertos e tudo o que já foi feito')}
     ${mod('financas', IC.dinheiro, 'Finanças', 'Gastos da casa por mês e categoria')}
     ${mod('wifi', IC.wifi, 'Wi-Fi', 'Nomes e senhas das redes')}
-    ${mod('automacao', IC.raio, 'Automação', 'LG ThinQ, SmartThings, Winker, Daikin')}
+    ${mod('automacao', IC.raio, 'Automação', 'Apps e comandos da casa')}
     ${mod('seguranca', IC.escudo, 'Alarme, câmeras e sensores', daCasa('seguranca').length ? plural(daCasa('seguranca').length, 'dispositivo', 'dispositivos') : 'Pronto para quando instalar')}
     ${mod('casas', IC.predio, 'Casas e cômodos', plural(casas().length, 'casa', 'casas'))}
     ${mod('ajustes', IC.engrenagem, 'Ajustes, notificações e sincronização', CFG?.modo === 'github' ? 'Sincronizando com o GitHub' : CFG?.modo === 'teste' ? 'Modo de teste' : 'Só neste celular')}
@@ -310,22 +310,152 @@ function formWifi(w) {
 }
 
 // ------------------------------------------------------------ AUTOMAÇÃO
+// Catálogo: [id na App Store, nome, grupo, link que abre o app direto (só os que temos certeza)]
+const CATALOGO_APPS = [
+  ['1110145103', 'Casa (Apple)', 'Casa inteligente', 'com.apple.home://'], ['1462947752', 'Atalhos', 'Casa inteligente', 'shortcuts://'],
+  ['680819774', 'Google Home', 'Casa inteligente', 'googlehome://'], ['944011620', 'Alexa', 'Casa inteligente', 'alexa://'],
+  ['1222822904', 'SmartThings', 'Casa inteligente'], ['1115101477', 'Smart Life', 'Casa inteligente'], ['1034649547', 'Tuya', 'Casa inteligente'],
+  ['1035163158', 'eWeLink (Sonoff)', 'Casa inteligente'], ['1458915356', 'Positivo Casa Inteligente', 'Casa inteligente'], ['957323480', 'Xiaomi Home', 'Casa inteligente'],
+  ['1055281310', 'Philips Hue', 'Casa inteligente'], ['1472718009', 'TP-Link Tapo', 'Casa inteligente'], ['1482385419', 'Izy Smart (Intelbras)', 'Casa inteligente'],
+  ['993504342', 'LG ThinQ', 'Ar e eletrodomésticos'], ['1557849398', 'Daikin Smart AC', 'Ar e eletrodomésticos'], ['1254346490', 'Midea (MSmartHome)', 'Ar e eletrodomésticos'],
+  ['1167857672', 'GREE+', 'Ar e eletrodomésticos'], ['6741481933', 'Electrolux Home', 'Ar e eletrodomésticos'],
+  ['1478264723', 'Mibo Smart (Intelbras)', 'Câmeras e alarme'], ['1027639090', 'AMT Mobile V3 (alarme)', 'Câmeras e alarme'], ['1087803190', 'Hik-Connect', 'Câmeras e alarme'],
+  ['886947564', 'EZVIZ', 'Câmeras e alarme'], ['981863450', 'Yoosee', 'Câmeras e alarme'], ['926252661', 'Ring', 'Câmeras e alarme'],
+  ['1121080703', 'Winker', 'Condomínio'], ['945419466', 'TownSq', 'Condomínio'],
+  ['6504274697', 'Roomba Home', 'Robôs e som'], ['1462875428', 'Roborock', 'Robôs e som'], ['1488977981', 'Sonos', 'Robôs e som'],
+];
+const ICONES_APP = {"993504342":"Purple221/v4/9d/56/49/9d564941-6c8a-5264-1fb7-36f1cdda8048/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png","1222822904":"Purple221/v4/e4/47/77/e4477749-d5ff-cc4c-84c5-00aef7030bd9/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png","1121080703":"Purple211/v4/b4/dc/d6/b4dcd697-618e-ba06-6d1b-100f6ac8d9fe/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png","1557849398":"Purple211/v4/dd/29/1d/dd291ddd-012c-87fc-f488-4599c53ef143/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png","680819774":"Purple211/v4/ba/be/97/babe97ce-d6b9-ebfb-313f-5a5a35d65ed6/logo_home_app_color-0-0-1x_U007epad-0-0-0-1-0-0-0-85-220.png","944011620":"Purple221/v4/a1/b8/ed/a1b8ed18-a0ca-954f-5be7-2d9cf1311dec/AppIconRelease-0-1x_U007epad-0-0-0-10-0-0-0-85-220-0.png","1034649547":"Purple211/v4/d5/08/45/d50845a9-1407-41b0-05ec-546e29d2f83b/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png","1115101477":"Purple221/v4/2b/d8/e8/2bd8e8c5-e99c-d862-6243-c4f60da00367/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png","1035163158":"Purple211/v4/71/f4/9c/71f49c7b-1bf6-71c5-249b-d091c4c2f5ed/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png","1458915356":"Purple211/v4/a3/1d/b0/a31db013-7c59-5e01-3801-09564b0dc09a/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png","957323480":"Purple221/v4/fb/86/a6/fb86a64b-a375-b630-b067-6b145e14b0fb/AppIcon-0-0-1x_U007emarketing-0-8-0-sRGB-0-85-220.png","1055281310":"Purple211/v4/71/e2/74/71e2741e-110d-db23-56e2-f2d3a45c8877/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png","1472718009":"Purple221/v4/1a/45/ea/1a45ea79-3e4a-3e31-1d3f-dd42a1da0ecc/AppIcon-0-0-1x_U007epad-0-11-0-sRGB-85-220.png","1482385419":"Purple211/v4/b7/f4/8e/b7f48ea6-067e-3455-7080-0dafa0006f00/AppIcon-0-0-1x_U007emarketing-0-7-0-0-85-220.png","1478264723":"Purple221/v4/69/36/6c/69366c7a-6e2c-336f-62fe-f622c96b966e/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png","1027639090":"Purple211/v4/0c/5b/08/0c5b08a7-c9ca-de56-7626-d9192e7030ef/AppIcon-0-0-1x_U007emarketing-0-0-0-6-0-0-85-220.png","1087803190":"Purple211/v4/17/ae/9b/17ae9b96-e540-9389-940a-eac837c40c62/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png","886947564":"Purple221/v4/21/b7/93/21b793d3-482d-9fff-14f9-2239ce4635f7/AppIcon-0-0-1x_U007emarketing-0-11-0-sRGB-85-220.png","981863450":"Purple221/v4/c9/3d/ac/c93dac81-7247-0738-15f7-4bd79cfbe8b1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png","926252661":"Purple221/v4/6f/6d/2d/6f6d2de1-b013-6421-afbd-f0ad88894b46/AppIcon-NH-0-0-1x_U007epad-0-1-0-85-220.png","945419466":"Purple211/v4/8f/6e/64/8f6e6493-873b-ec07-33e9-a8a3124dce28/AppIcon-0-1x_U007emarketing-0-8-0-85-220-0.png","1254346490":"Purple221/v4/fd/12/56/fd125631-349e-7e6c-bc1a-df3f5f65fb77/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png","1167857672":"Purple221/v4/3a/38/a8/3a38a83f-e9f8-5e8a-d039-d492fe65629f/AppIcon-0-0-1x_U007emarketing-0-6-0-sRGB-85-220.png","6741481933":"Purple211/v4/98/df/58/98df585b-ed7e-f638-934a-68b489c2e16a/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png","6504274697":"Purple211/v4/79/68/e9/7968e95d-ed7f-6bed-988f-b6c34ecb1b9e/AppIconStore-0-0-1x_U007epad-0-1-85-220.png","1462875428":"Purple221/v4/7a/f5/d7/7af5d7da-c13f-5ba2-9e73-9c419a33179e/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png","1488977981":"Purple221/v4/08/60/67/086067f9-6380-afd2-02fb-44d0c27677d7/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png","1110145103":"Purple211/v4/95/9a/a1/959aa187-4f53-49d8-b416-2c09f4500ec1/homeCalistoga-0-0-1x_U007epad-0-1-0-85-220.png","1462947752":"Purple211/v4/f6/5b/c6/f65bc62e-7203-4812-a481-3d6204e10896/shortcutsCalistoga-0-0-1x_U007epad-0-1-0-85-220.png"};
+// nomes antigos (antes do catálogo) → id
+const NOMES_ANTIGOS = { 'lg thinq': '993504342', smartthings: '1222822904', winker: '1121080703', 'daikin onecta': '1557849398' };
+const doCatalogo = (id) => CATALOGO_APPS.find((c) => c[0] === id);
+function iconeApp(a) {
+  const ext = lerJSON('ic-apps-extra', {});
+  const p = ext[a.loja] || ICONES_APP[a.loja];
+  const u = a.icone || (p ? (p.startsWith('http') ? p : `https://is1-ssl.mzstatic.com/image/thumb/${p}/100x100bb.jpg`) : '');
+  const ini = esc((a.nome || '?').trim().slice(0, 1).toUpperCase());
+  return `<span class="app-ic" style="--c:${corDe(a.nome || '')}">${ini}${u ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
+}
+// abre o app: direto quando sabemos o link; senão a página dele na App Store (que mostra "Abrir")
+function abrirApp(a) {
+  const loja = a.loja ? `https://apps.apple.com/br/app/id${a.loja}` : '';
+  const direto = (a.url && !/apps\.apple\.com\/.*search/.test(a.url)) ? a.url : (doCatalogo(a.loja) || [])[3];
+  if (!direto) { abrirLink(loja || a.url); return; }
+  if (/^https?:/.test(direto)) { abrirLink(direto); return; }
+  location.href = direto;
+  if (loja) setTimeout(() => { if (document.visibilityState === 'visible') abrirLink(loja); }, 1600);
+}
+// liga registros antigos ao catálogo (ícone e App Store certa)
+function migraAutom(as) {
+  as.forEach((a) => {
+    if (a.loja) return;
+    const id = NOMES_ANTIGOS[(a.nome || '').toLowerCase()] || (CATALOGO_APPS.find((c) => c[1].toLowerCase() === (a.nome || '').toLowerCase()) || [])[0];
+    if (!id) return;
+    a.loja = id; if (/apps\.apple\.com\/.*search/.test(a.url || '')) a.url = '';
+    if (a.nome === 'Daikin Onecta') a.nome = 'Daikin Smart AC';
+    salva(a, true);
+  });
+}
+let EDITA_AUTOM = false;
 DESENHA.automacao = function () {
   const el = $('#t-automacao');
   const as = daCasa('automacao').sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
-  el.innerHTML = `${cabSub('Automação', true)}
-    <p class="nota" style="margin-top:0">Atalhos para os apps que vocês já usam. O monitor-casa só abre esses apps: não muda nada nas automações, cenas ou configurações deles.</p>
-    ${as.map((a) => `<div class="cartao modulo" style="margin-top:10px"><div class="icone">${IC.raio}</div><button style="flex:1;text-align:left" data-abre-app="${a.id}"><div class="t">${esc(a.nome)}</div><div class="d">${esc(a.desc || '')}</div></button><button class="botao peq" data-ea="${a.id}">Editar</button></div>`).join('') || '<div class="vazio">Nenhum app cadastrado</div>'}
-    <p class="nota">Toque no nome para abrir. Se abrir a App Store, toque em "Abrir" lá. Para abrir direto, cole em "Editar" o link do app (no app, procure "Compartilhar" ou o link de convite).</p>`;
-  $('#sub-novo').addEventListener('click', () => formAutom(null));
-  $$('[data-abre-app]', el).forEach((b) => b.addEventListener('click', () => abrirLink(pega(b.dataset.abreApp).url)));
+  const cs = daCasa('comando').sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
+  migraAutom(as);
+  const titulo = `<button class="voltar" data-vai="mais">‹ Mais</button>
+    <div class="titulo-linha"><h1>Automação</h1>${as.length || cs.length ? `<button class="botao peq" id="au-editar">${EDITA_AUTOM ? 'Pronto' : 'Editar'}</button>` : ''}</div>`;
+  if (EDITA_AUTOM) {
+    el.innerHTML = `${titulo}
+      <h2>Apps</h2>
+      <div class="cartao lista" id="au-lista-apps">${as.map((a) => `<div class="item" data-arrasta="${a.id}"><span class="alca-arrasta">${IC_ALCA}</span>${iconeApp(a)}
+        <button class="corpo toca" data-ea="${a.id}" style="text-align:left"><div class="t">${esc(a.nome)}</div>${a.desc ? `<div class="meta">${esc(a.desc)}</div>` : ''}</button><span class="seta">›</span></div>`).join('') || '<div class="vazio">Nenhum app</div>'}</div>
+      <h2>Comandos</h2>
+      <div class="cartao lista" id="au-lista-cmd">${cs.map((c) => `<div class="item" data-arrasta="${c.id}"><span class="alca-arrasta">${IC_ALCA}</span>
+        <button class="corpo toca" data-ec="${c.id}" style="text-align:left"><div class="t">${esc(c.nome)}</div></button><span class="seta">›</span></div>`).join('') || '<div class="vazio">Nenhum comando</div>'}</div>`;
+    const reordena = (ids) => { ids.forEach((id, j) => { const x = pega(id); if (x && x.ordem !== j) { x.ordem = j; salva(x, true); } }); mudou(); };
+    ligaArrastar($('#au-lista-apps', el), reordena); ligaArrastar($('#au-lista-cmd', el), reordena);
+  } else {
+    el.innerHTML = `${titulo}
+      <div class="grade-apps">${as.map((a) => `<button class="app" data-abre-app="${a.id}">${iconeApp(a)}<span>${esc(a.nome)}</span></button>`).join('')}
+        <button class="app" id="au-add">${'<span class="app-ic novo">+</span>'}<span>Adicionar</span></button></div>
+      <h2>Comandos <a class="mais" id="au-novo-cmd">+ Novo</a></h2>
+      ${cs.length ? `<div class="cmds">${cs.map((c) => `<button class="cmd" data-cmd="${c.id}">${IC.raio}<span>${esc(c.nome)}</span></button>`).join('')}</div>`
+        : '<p class="nota" style="margin-top:0">Botões que rodam um Atalho do iPhone (ex.: "Ligar ar da sala").</p>'}`;
+    $('#au-add', el).addEventListener('click', catalogoApps);
+    $('#au-novo-cmd', el).addEventListener('click', () => formComando(null));
+    $$('[data-abre-app]', el).forEach((b) => b.addEventListener('click', () => abrirApp(pega(b.dataset.abreApp))));
+    $$('[data-cmd]', el).forEach((b) => b.addEventListener('click', () => {
+      const c = pega(b.dataset.cmd); location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(c.atalho || c.nome);
+    }));
+  }
+  $('#au-editar', el)?.addEventListener('click', () => { EDITA_AUTOM = !EDITA_AUTOM; desenhaTela(); });
   $$('[data-ea]', el).forEach((b) => b.addEventListener('click', () => formAutom(pega(b.dataset.ea))));
+  $$('[data-ec]', el).forEach((b) => b.addEventListener('click', () => formComando(pega(b.dataset.ec))));
+  atualizaIconesApps(as);
 };
+// os ícones da App Store mudam de endereço quando o app troca de ícone: renova 1x por mês
+async function atualizaIconesApps(as) {
+  const ult = Number(lerPref('ic-apps-quando', 0));
+  if (!navigator.onLine || Date.now() - ult < 30 * 864e5) return;
+  const ids = [...new Set([...as.map((a) => a.loja).filter(Boolean), ...CATALOGO_APPS.map((c) => c[0])])];
+  try {
+    const r = await fetch(`https://itunes.apple.com/lookup?country=br&id=${ids.join(',')}`); if (!r.ok) return;
+    const ext = {}; (await r.json()).results.forEach((x) => { if (x.artworkUrl100) ext[x.trackId] = x.artworkUrl100; });
+    gravarPref('ic-apps-extra', JSON.stringify(ext)); gravarPref('ic-apps-quando', Date.now());
+  } catch { /* sem internet: fica com os ícones que já tem */ }
+}
+function addApp(id, nome, icone) {
+  if (daCasa('automacao').some((a) => a.loja === id)) return false;
+  novo('automacao', { nome, loja: id, icone: doCatalogo(id) ? '' : (icone || ''), desc: '', url: '', ordem: daCasa('automacao').length });
+  return true;
+}
+function catalogoApps() {
+  const tem = () => new Set(daCasa('automacao').map((a) => a.loja));
+  const linha = (id, nome, sub, icone) => `<div class="item">${iconeApp({ nome, loja: id, icone })}<div class="corpo"><div class="t">${esc(nome)}</div>${sub ? `<div class="meta">${esc(sub)}</div>` : ''}</div>
+    ${tem().has(id) ? '<span class="pilula c">✓</span>' : `<button class="botao peq" data-add="${id}" data-nome="${esc(nome)}" data-ic="${esc(icone || '')}">Adicionar</button>`}</div>`;
+  const corpo = abreFolha('Adicionar app', '', `<div class="form" style="margin-bottom:10px"><div class="f inteiro"><input type="search" id="au-busca" placeholder="Procurar app…" enterkeyhint="search"></div></div>
+    <div id="au-res"></div>`, { aoFechar: () => desenhaTela() });
+  const res = $('#au-res', corpo); let tempo, ultimaBusca = '';
+  function lista(q) {
+    const nq = q.trim().toLowerCase();
+    const achados = CATALOGO_APPS.filter((c) => !nq || c[1].toLowerCase().includes(nq) || c[2].toLowerCase().includes(nq));
+    const grupos = [...new Set(achados.map((c) => c[2]))];
+    res.innerHTML = grupos.map((g) => `<h2 style="margin-top:6px">${g}</h2><div class="cartao lista">${achados.filter((c) => c[2] === g).map((c) => linha(c[0], c[1])).join('')}</div>`).join('')
+      + (nq.length >= 2 ? '<h2>Na App Store</h2><div class="cartao lista" id="au-loja"><div class="vazio">Procurando…</div></div>' : '');
+    liga();
+    clearTimeout(tempo);
+    if (nq.length >= 2) tempo = setTimeout(() => buscaLoja(q), 450);
+  }
+  async function buscaLoja(q) {
+    ultimaBusca = q;
+    try {
+      const r = await fetch(`https://itunes.apple.com/search?country=br&entity=software&limit=8&term=${encodeURIComponent(q)}`);
+      const d = await r.json(); if (q !== ultimaBusca) return;
+      const box = $('#au-loja', corpo); if (!box) return;
+      const fora = d.results.filter((x) => !doCatalogo(String(x.trackId)));
+      box.innerHTML = fora.map((x) => linha(String(x.trackId), x.trackName, x.sellerName, x.artworkUrl100)).join('') || '<div class="vazio">Nada encontrado</div>';
+      liga();
+    } catch { const box = $('#au-loja', corpo); if (box) box.innerHTML = '<div class="vazio">Sem internet</div>'; }
+  }
+  function liga() {
+    $$('[data-add]', res).forEach((b) => b.addEventListener('click', () => {
+      addApp(b.dataset.add, b.dataset.nome, b.dataset.ic); mudou();
+      b.outerHTML = '<span class="pilula c">✓</span>'; toast(b.dataset.nome + ' adicionado');
+    }));
+  }
+  $('#au-busca', corpo).addEventListener('input', (e) => lista(e.target.value));
+  lista('');
+}
 function formAutom(a) {
-  formulario(a ? 'Editar atalho' : 'Novo atalho', [
-    { k: 'nome', r: 'Nome', t: 'texto', obrig: true }, { k: 'desc', r: 'Para quê', t: 'texto' },
-    { k: 'url', r: 'Link para abrir', t: 'texto', inteiro: true, dica: 'Link do app, da App Store ou de um Atalho da Siri (shortcuts://run-shortcut?name=…)' },
-  ], a || {}, (v) => { if (a) { Object.assign(a, v); salva(a, true); } else novo('automacao', { ...v, ordem: daCasa('automacao').length }); mudou(); }, a ? { aoApagar: () => apaga(a) } : {});
+  formulario(a.nome, [
+    { k: 'nome', r: 'Nome', t: 'texto', obrig: true }, { k: 'desc', r: 'O que controla', t: 'texto', ph: 'Ex.: ar da sala, geladeira' },
+    { k: 'url', r: 'Link para abrir (opcional)', t: 'texto', inteiro: true },
+  ], a, (v) => { Object.assign(a, v); salva(a, true); mudou(); }, { aoApagar: () => apaga(a) });
+}
+function formComando(c) {
+  formulario(c ? 'Comando' : 'Novo comando', [
+    { k: 'nome', r: 'Nome do botão', t: 'texto', obrig: true, ph: 'Ex.: Ligar ar da sala' },
+    { k: 'atalho', r: 'Nome do Atalho no iPhone', t: 'texto', ph: 'Igual ao nome do botão', dica: 'Crie antes no app Atalhos.' },
+  ], c || {}, (v) => { if (c) { Object.assign(c, v); salva(c, true); } else novo('comando', { ...v, ordem: daCasa('comando').length }); mudou(); }, c ? { aoApagar: () => apaga(c) } : {});
 }
 
 // ------------------------------------------------------------ SEGURANÇA (alarme, câmeras, sensores)
