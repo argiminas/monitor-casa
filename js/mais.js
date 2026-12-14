@@ -359,7 +359,8 @@ DESENHA.casas = function () {
   const c = casaAtual();
   el.innerHTML = `${cabSub('Casas e cômodos')}
     <h2>Casas <a class="mais" id="nova-casa">+ Nova casa</a></h2>
-    <div class="cartao lista">${casas().map((x) => `<div class="item"><button class="corpo toca" data-usa-casa="${x.id}" style="text-align:left"><div class="t">${esc(x.nome)}</div><div class="meta">${x.endereco ? esc(x.endereco) : ''}</div></button>${x.id === CASA ? '<span class="pilula c">atual</span>' : ''}<button class="botao peq" data-ec="${x.id}">Editar</button></div>`).join('')}</div>
+    <div class="cartao lista" id="lista-casas">${casas().map((x) => `<div class="item" data-arrasta="${x.id}"><span class="alca-arrasta" aria-label="Arrastar">${IC_ALCA}</span>
+      <button class="corpo toca" data-ec="${x.id}" style="text-align:left"><div class="t">${esc(x.nome)}</div><div class="meta">${x.endereco ? esc(x.endereco) : ''}</div></button>${x.id === CASA ? '<span class="pilula c">atual</span>' : `<button class="botao peq" data-usa-casa="${x.id}">Usar</button>`}</div>`).join('')}</div>
     ${c ? `<h2>Cômodos de ${esc(c.nome)} <a class="mais" id="novo-comodo">+ Novo</a></h2>
     <div class="cartao lista" id="lista-comodos">${comodos().map((x) => `<div class="item" data-arrasta="${x.id}"><span class="alca-arrasta" aria-label="Arrastar">${IC_ALCA}</span>
       <button class="corpo toca" data-eco="${x.id}" style="text-align:left"><div class="t">${esc(x.nome)}</div></button><span class="seta">›</span></div>`).join('') || '<div class="vazio">Nenhum cômodo</div>'}</div>
@@ -372,6 +373,8 @@ DESENHA.casas = function () {
     (v) => { Object.assign(x, v); salva(x); }, { aoApagar: () => { todos().filter((r) => r.casa === x.id).forEach((r) => { r.apagado = true; salva(r, true); }); apaga(x); CASA = ''; }, confirmaApagar: `Apagar "${x.nome}" e TUDO dela (rotinas, listas, itens, gastos) nos dois celulares?` }); }));
   $('#novo-comodo', el)?.addEventListener('click', () => formulario('Novo cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], {}, (v) => { novo('comodo', { ...v, ordem: comodos().length }); mudou(); }));
   $$('[data-eco]', el).forEach((b) => b.addEventListener('click', () => { const x = pega(b.dataset.eco); formulario('Cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], x, (v) => { Object.assign(x, v); salva(x); }, { aoApagar: () => apaga(x) }); }));
+  const reordena = (ids) => { ids.forEach((id, j) => { const x = pega(id); if (x && x.ordem !== j) { x.ordem = j; salva(x, true); } }); mudou(); };
+  ligaArrastar($('#lista-casas', el), reordena);
   ligaArrastar($('#lista-comodos', el), (ids) => {
     ids.forEach((id, j) => { const x = pega(id); if (x && x.ordem !== j) { x.ordem = j; salva(x, true); } }); mudou();
   });
