@@ -12,14 +12,14 @@ DESENHA.mais = function () {
   const mod = (vai, ic, t, d) => `<button class="cartao modulo" data-vai="${vai}"><div class="icone">${ic}</div><div><div class="t">${t}</div><div class="d">${d}</div></div><span class="seta">›</span></button>`;
   el.innerHTML = `<h1>Mais</h1><p class="sub">${esc(casaAtual()?.nome || '')}</p>
     ${mod('limpeza', IC.vassoura, 'Limpeza', venc ? `${plural(venc, 'tarefa vencida', 'tarefas vencidas')} para a próxima faxina` : 'Tarefas por cômodo e o dia da faxina')}
-    ${mod('itens', IC.caixa, 'Itens e manuais', `${plural(daCasa('item').length, 'item', 'itens')}: foto, modelo, série, instalação, garantia`)}
-    ${mod('manut', IC.ferramenta, 'Manutenção e histórico', abertas ? plural(abertas, 'em aberto', 'em aberto') : 'Consertos e tudo o que já foi feito')}
+    ${mod('itens', IC.caixa, 'Manuais', `${plural(daCasa('item').length, 'item', 'itens')}: foto, modelo, série, garantia`)}
+    ${mod('manut', IC.ferramenta, 'Manutenção', abertas ? plural(abertas, 'em aberto', 'em aberto') : 'Consertos e tudo o que já foi feito')}
     ${mod('financas', IC.dinheiro, 'Finanças', 'Gastos da casa por mês e categoria')}
     ${mod('wifi', IC.wifi, 'Wi-Fi', 'Nomes e senhas das redes')}
     ${mod('automacao', IC.raio, 'Automação', 'Apps e comandos da casa')}
-    ${mod('seguranca', IC.escudo, 'Alarme, câmeras e sensores', daCasa('seguranca').length ? plural(daCasa('seguranca').length, 'dispositivo', 'dispositivos') : 'Pronto para quando instalar')}
-    ${mod('casas', IC.predio, 'Casas e cômodos', plural(casas().length, 'casa', 'casas'))}
-    ${mod('ajustes', IC.engrenagem, 'Ajustes, notificações e sincronização', CFG?.modo === 'github' ? 'Sincronizando com o GitHub' : CFG?.modo === 'teste' ? 'Modo de teste' : 'Só neste celular')}
+    ${mod('seguranca', IC.escudo, 'Segurança', daCasa('seguranca').length ? plural(daCasa('seguranca').length, 'dispositivo', 'dispositivos') : 'Pronto para quando instalar')}
+    ${mod('casas', IC.predio, 'Cômodos', plural(comodos().length, 'cômodo', 'cômodos'))}
+    ${mod('ajustes', IC.engrenagem, 'Ajustes', CFG?.modo === 'github' ? 'Sincronizando com o GitHub' : CFG?.modo === 'teste' ? 'Modo de teste' : 'Só neste celular')}
     <p class="rodape nota" style="text-align:center">monitor-casa ${VERSAO_APP}</p>`;
 };
 
@@ -64,7 +64,7 @@ DESENHA.limpeza = function () {
   el.innerHTML = `${cabSub('Limpeza', true)}
     <div class="segm"><button data-al="dia" class="${ABA_LIMP === 'dia' ? 'on' : ''}">Dia da faxina</button><button data-al="comodo" class="${ABA_LIMP === 'comodo' ? 'on' : ''}">Por cômodo</button></div>${corpo}`;
   $$('[data-al]', el).forEach((b) => b.addEventListener('click', () => { ABA_LIMP = b.dataset.al; DESENHA.limpeza(); }));
-  $('#sub-novo').addEventListener('click', () => formLimpeza(null));
+  $('#sub-novo', el).addEventListener('click', () => formLimpeza(null));
   $$('[data-tl]', el).forEach((b) => b.addEventListener('click', () => formLimpeza(pega(b.dataset.tl))));
   $$('[data-limpo]', el).forEach((b) => b.addEventListener('click', () => {
     const t = pega(b.dataset.limpo);
@@ -116,13 +116,13 @@ DESENHA.itens = function () {
   const q = semAcento(BUSCA_ITEM);
   const lista = daCasa('item').filter((i) => !q || semAcento([i.nome, i.marca, i.modelo, i.serie, nomeComodo(i.comodo)].join(' ')).includes(q))
     .sort((a, b) => a.nome.localeCompare(b.nome));
-  el.innerHTML = `${cabSub('Itens e manuais', true)}
+  el.innerHTML = `${cabSub('Manuais', true)}
     <input class="busca" id="busca-item" type="search" placeholder="Buscar nome, marca, modelo, série" value="${esc(BUSCA_ITEM)}" autocomplete="off">
     <div class="cartao lista">${lista.map((i) => `<button class="item toca" data-item="${i.id}">
       ${(i.fotos || [])[0] ? `<img class="mini" data-mini="${esc(i.fotos[0].c)}" alt="">` : `<span class="mini">${IC.caixa}</span>`}
       <div class="corpo"><div class="t">${esc(i.nome)}</div><div class="meta">${esc([i.marca, i.modelo, nomeComodo(i.comodo)].filter(Boolean).join(' · '))}</div></div>
       ${(i.manuais || []).length ? '<span class="pilula z">manual</span>' : ''}</button>`).join('') || '<div class="vazio">Cadastre geladeira, ar-condicionados, bomba da piscina, portão, aquecedor…</div>'}</div>`;
-  $('#sub-novo').addEventListener('click', () => formItem(null));
+  $('#sub-novo', el).addEventListener('click', () => formItem(null));
   $('#busca-item').addEventListener('input', (e) => { BUSCA_ITEM = e.target.value; const pos = e.target.selectionStart; DESENHA.itens(); const b = $('#busca-item'); b.focus(); b.setSelectionRange(pos, pos); });
   $$('[data-mini]', el).forEach((img) => miniatura(img.dataset.mini).then((u) => { if (u) img.src = u; }));
 };
@@ -199,7 +199,7 @@ DESENHA.manut = function () {
   el.innerHTML = `${cabSub('Manutenção', true)}
     <div class="segm"><button data-am="abertas" class="${ABA_MANUT === 'abertas' ? 'on' : ''}">Em aberto</button><button data-am="hist" class="${ABA_MANUT === 'hist' ? 'on' : ''}">Histórico</button></div>${corpo}`;
   $$('[data-am]', el).forEach((b) => b.addEventListener('click', () => { ABA_MANUT = b.dataset.am; DESENHA.manut(); }));
-  $('#sub-novo').addEventListener('click', () => formManut(null));
+  $('#sub-novo', el).addEventListener('click', () => formManut(null));
   $('#busca-hist', el)?.addEventListener('input', (e) => { BUSCA_HIST = e.target.value; const p = e.target.selectionStart; DESENHA.manut(); const b = $('#busca-hist'); b.focus(); b.setSelectionRange(p, p); });
   ligaManut(el); ligaHistorico(el);
 };
@@ -253,7 +253,7 @@ DESENHA.financas = function () {
     <div class="botoes"><button class="botao largo" id="f-csv">${IC.enviar} Exportar planilha (CSV)</button></div>`;
   $('#f-ant').addEventListener('click', () => { MES_FIN = ant; DESENHA.financas(); });
   $('#f-prox').addEventListener('click', () => { MES_FIN = somaMeses(MES_FIN + '-01', 1).slice(0, 7); DESENHA.financas(); });
-  $('#sub-novo').addEventListener('click', () => formGasto(null));
+  $('#sub-novo', el).addEventListener('click', () => formGasto(null));
   $$('[data-gasto]', el).forEach((b) => b.addEventListener('click', () => formGasto(pega(b.dataset.gasto))));
   $('#nova-fixa').addEventListener('click', () => formFixa(null));
   $$('[data-fixa]', el).forEach((b) => b.addEventListener('click', () => formFixa(pega(b.dataset.fixa))));
@@ -295,7 +295,7 @@ DESENHA.wifi = function () {
       <div class="botoes"><button class="botao peq" data-ver="${w.id}">Mostrar</button><button class="botao peq" data-copia="${w.id}">${IC.copiar} Copiar senha</button><button class="botao peq" data-copianome="${w.id}">Copiar nome</button></div></div>`).join('')
     || '<div class="vazio">Cadastre as redes da casa (principal, visitantes, repetidores)</div>'}
     <p class="nota">As senhas ficam no repositório privado de vocês. Para passar a senha a uma visita, use "Copiar senha".</p>`;
-  $('#sub-novo').addEventListener('click', () => formWifi(null));
+  $('#sub-novo', el).addEventListener('click', () => formWifi(null));
   $$('[data-wf]', el).forEach((b) => b.addEventListener('click', () => formWifi(pega(b.dataset.wf))));
   $$('[data-ver]', el).forEach((b) => b.addEventListener('click', () => { const s = $(`[data-senha="${b.dataset.ver}"]`, el); const w = pega(b.dataset.ver); const vis = s.textContent !== '••••••••'; s.textContent = vis ? '••••••••' : (w.senha || '(sem senha)'); b.textContent = vis ? 'Mostrar' : 'Esconder'; }));
   $$('[data-copia]', el).forEach((b) => b.addEventListener('click', () => copiar(pega(b.dataset.copia).senha || '', 'Senha copiada')));
@@ -362,19 +362,25 @@ DESENHA.automacao = function () {
   const cs = daCasa('comando').sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
   migraAutom(as);
   const titulo = `<button class="voltar" data-vai="mais">‹ Mais</button>
-    <div class="titulo-linha"><h1>Automação</h1>${as.length || cs.length ? `<button class="botao peq" id="au-editar">${EDITA_AUTOM ? 'Pronto' : 'Editar'}</button>` : ''}</div>`;
+    <div class="titulo-linha"><h1>Automação</h1><button class="botao peq" id="au-editar">${EDITA_AUTOM ? 'Pronto' : 'Editar'}</button></div>`;
   if (EDITA_AUTOM) {
     el.innerHTML = `${titulo}
       <h2>Apps</h2>
       <div class="cartao lista" id="au-lista-apps">${as.map((a) => `<div class="item" data-arrasta="${a.id}"><span class="alca-arrasta">${IC_ALCA}</span>${iconeApp(a)}
         <button class="corpo toca" data-ea="${a.id}" style="text-align:left"><div class="t">${esc(a.nome)}</div>${a.desc ? `<div class="meta">${esc(a.desc)}</div>` : ''}</button><span class="seta">›</span></div>`).join('') || '<div class="vazio">Nenhum app</div>'}</div>
+      <h2>Home Assistant</h2>
+      <div class="cartao lista"><button class="item toca" id="ha-config" style="text-align:left"><div class="corpo"><div class="t">${haConf() ? 'Conectado' : 'Conectar'}</div>${haConf() ? `<div class="meta">${plural((haConf().entidades || []).length, 'aparelho', 'aparelhos')}</div>` : ''}</div><span class="seta">›</span></button>
+        ${haConf() ? '<button class="item toca" id="ha-escolher" style="text-align:left"><div class="corpo"><div class="t">Escolher aparelhos</div></div><span class="seta">›</span></button>' : ''}</div>
       <h2>Comandos</h2>
       <div class="cartao lista" id="au-lista-cmd">${cs.map((c) => `<div class="item" data-arrasta="${c.id}"><span class="alca-arrasta">${IC_ALCA}</span>
         <button class="corpo toca" data-ec="${c.id}" style="text-align:left"><div class="t">${esc(c.nome)}</div></button><span class="seta">›</span></div>`).join('') || '<div class="vazio">Nenhum comando</div>'}</div>`;
     const reordena = (ids) => { ids.forEach((id, j) => { const x = pega(id); if (x && x.ordem !== j) { x.ordem = j; salva(x, true); } }); mudou(); };
     ligaArrastar($('#au-lista-apps', el), reordena); ligaArrastar($('#au-lista-cmd', el), reordena);
   } else {
+    const comHA = (haConf()?.entidades || []).length > 0;
     el.innerHTML = `${titulo}
+      <div id="ha-box"></div>
+      ${comHA ? '<h2>Apps</h2>' : ''}
       <div class="grade-apps">${as.map((a) => `<button class="app" data-abre-app="${a.id}">${iconeApp(a)}<span>${esc(a.nome)}</span></button>`).join('')}
         <button class="app" id="au-add">${'<span class="app-ic novo">+</span>'}<span>Adicionar</span></button></div>
       <h2>Comandos <a class="mais" id="au-novo-cmd">+ Novo</a></h2>
@@ -388,6 +394,9 @@ DESENHA.automacao = function () {
     }));
   }
   $('#au-editar', el)?.addEventListener('click', () => { EDITA_AUTOM = !EDITA_AUTOM; desenhaTela(); });
+  $('#ha-config', el)?.addEventListener('click', formHA);
+  $('#ha-escolher', el)?.addEventListener('click', escolheAparelhosHA);
+  if (!EDITA_AUTOM) ligaHA();
   $$('[data-ea]', el).forEach((b) => b.addEventListener('click', () => formAutom(pega(b.dataset.ea))));
   $$('[data-ec]', el).forEach((b) => b.addEventListener('click', () => formComando(pega(b.dataset.ec))));
   atualizaIconesApps(as);
@@ -468,7 +477,7 @@ DESENHA.seguranca = function () {
     ${ds.length ? TIPOS_SEG.map(([k, t]) => grupo(k, t)).join('') : `<div class="cartao"><div class="t" style="font-weight:600">Pronto para quando instalar</div>
       <p class="nota">Cadastre aqui o alarme, as câmeras e os sensores de janela quando tiver: local, marca, app, empresa de monitoramento e senha de pânico (fica no repositório privado). Cada um ganha um botão para abrir o app dele.</p></div>`}
     <p class="nota">O app web não consegue ler os sensores sozinho. Se os sensores forem compatíveis com o app Casa (Apple Home), o próprio iPhone avisa quando uma janela fica aberta.</p>`;
-  $('#sub-novo').addEventListener('click', () => formSeg(null));
+  $('#sub-novo', el).addEventListener('click', () => formSeg(null));
   $$('[data-seg]', el).forEach((b) => b.addEventListener('click', () => formSeg(pega(b.dataset.seg))));
   $$('[data-abre-seg]', el).forEach((b) => b.addEventListener('click', () => abrirLink(pega(b.dataset.abreSeg).url)));
 };
@@ -483,32 +492,27 @@ function formSeg(d) {
   ], d || { tipoDisp: 'camera' }, (v) => { if (d) { Object.assign(d, v); salva(d, true); } else novo('seguranca', v); mudou(); }, d ? { aoApagar: () => apaga(d) } : {});
 }
 
-// ------------------------------------------------------------ CASAS E CÔMODOS
+// ------------------------------------------------------------ CÔMODOS (da casa atual; as casas ficam no seletor do topo)
+const reordenaIds = (ids) => { ids.forEach((id, j) => { const x = pega(id); if (x && x.ordem !== j) { x.ordem = j; salva(x, true); } }); mudou(); };
 DESENHA.casas = function () {
   const el = $('#t-casas');
-  const c = casaAtual();
-  el.innerHTML = `${cabSub('Casas e cômodos')}
-    <h2>Casas <a class="mais" id="nova-casa">+ Nova casa</a></h2>
-    <div class="cartao lista" id="lista-casas">${casas().map((x) => `<div class="item" data-arrasta="${x.id}"><span class="alca-arrasta" aria-label="Arrastar">${IC_ALCA}</span>
-      <button class="corpo toca" data-ec="${x.id}" style="text-align:left"><div class="t">${esc(x.nome)}</div><div class="meta">${x.endereco ? esc(x.endereco) : ''}</div></button>${x.id === CASA ? '<span class="pilula c">atual</span>' : `<button class="botao peq" data-usa-casa="${x.id}">Usar</button>`}</div>`).join('')}</div>
-    ${c ? `<h2>Cômodos de ${esc(c.nome)} <a class="mais" id="novo-comodo">+ Novo</a></h2>
+  el.innerHTML = `${cabSub('Cômodos', true)}
     <div class="cartao lista" id="lista-comodos">${comodos().map((x) => `<div class="item" data-arrasta="${x.id}"><span class="alca-arrasta" aria-label="Arrastar">${IC_ALCA}</span>
       <button class="corpo toca" data-eco="${x.id}" style="text-align:left"><div class="t">${esc(x.nome)}</div></button><span class="seta">›</span></div>`).join('') || '<div class="vazio">Nenhum cômodo</div>'}</div>
-    ${comodos().length > 1 ? '<p class="nota">Segure ≡ e arraste para mudar a ordem.</p>' : ''}` : ''}`;
-  $('#nova-casa').addEventListener('click', () => formulario('Nova casa', [
-    { k: 'nome', r: 'Nome', t: 'texto', obrig: true, ph: 'Ex.: Casa de praia' }, { k: 'modelos', r: 'Já criar cômodos, rotinas e limpeza padrão', t: 'simnao' },
-  ], { modelos: true }, (v) => { criaCasa(v.nome, v.modelos); toast('Casa criada'); }));
-  $$('[data-usa-casa]', el).forEach((b) => b.addEventListener('click', () => { CASA = b.dataset.usaCasa; gravarPref('casa', CASA); desenhaTela(); toast('Casa: ' + casaAtual().nome); }));
-  $$('[data-ec]', el).forEach((b) => b.addEventListener('click', () => { const x = pega(b.dataset.ec); formulario('Casa', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }, { k: 'endereco', r: 'Endereço', t: 'texto', inteiro: true }, { k: 'nota', r: 'Notas', t: 'area' }], x,
-    (v) => { Object.assign(x, v); salva(x); }, { aoApagar: () => { todos().filter((r) => r.casa === x.id).forEach((r) => { r.apagado = true; salva(r, true); }); apaga(x); CASA = ''; }, confirmaApagar: `Apagar "${x.nome}" e TUDO dela (rotinas, listas, itens, gastos) nos dois celulares?` }); }));
-  $('#novo-comodo', el)?.addEventListener('click', () => formulario('Novo cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], {}, (v) => { novo('comodo', { ...v, ordem: comodos().length }); mudou(); }));
+    ${comodos().length > 1 ? '<p class="nota">Segure ≡ e arraste para mudar a ordem.</p>' : ''}`;
+  $('#sub-novo', el).addEventListener('click', () => formulario('Novo cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], {}, (v) => { novo('comodo', { ...v, ordem: comodos().length }); mudou(); }));
   $$('[data-eco]', el).forEach((b) => b.addEventListener('click', () => { const x = pega(b.dataset.eco); formulario('Cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], x, (v) => { Object.assign(x, v); salva(x); }, { aoApagar: () => apaga(x) }); }));
-  const reordena = (ids) => { ids.forEach((id, j) => { const x = pega(id); if (x && x.ordem !== j) { x.ordem = j; salva(x, true); } }); mudou(); };
-  ligaArrastar($('#lista-casas', el), reordena);
-  ligaArrastar($('#lista-comodos', el), (ids) => {
-    ids.forEach((id, j) => { const x = pega(id); if (x && x.ordem !== j) { x.ordem = j; salva(x, true); } }); mudou();
-  });
+  ligaArrastar($('#lista-comodos', el), reordenaIds);
 };
+function formNovaCasa() {
+  formulario('Nova casa', [
+    { k: 'nome', r: 'Nome', t: 'texto', obrig: true, ph: 'Ex.: Casa de praia' }, { k: 'modelos', r: 'Já criar cômodos, rotinas e limpeza padrão', t: 'simnao' },
+  ], { modelos: true }, (v) => { criaCasa(v.nome, v.modelos); toast('Casa criada'); });
+}
+function formCasa(x) {
+  formulario('Casa', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }, { k: 'endereco', r: 'Endereço', t: 'texto', inteiro: true }, { k: 'nota', r: 'Notas', t: 'area' }], x,
+    (v) => { Object.assign(x, v); salva(x); }, { aoApagar: () => { todos().filter((r) => r.casa === x.id).forEach((r) => { r.apagado = true; salva(r, true); }); apaga(x); CASA = ''; }, confirmaApagar: `Apagar "${x.nome}" e TUDO dela (rotinas, listas, itens, gastos) nos dois celulares?` });
+}
 // ------------------------------------------------------------ arrastar para reordenar (dedo ou mouse, pela alça ≡)
 const IC_ALCA = '<svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
 let ARRASTANDO = false;
@@ -661,6 +665,130 @@ function formAjustes(primeiraVez) {
     }
     desenhaTela(); mostraSync();
   }, { rotuloSalvar: 'Salvar' });
+}
+
+// ------------------------------------------------------------ HOME ASSISTANT (aparelhos em tempo real)
+// Um registro 'ha' por casa: { url, token, entidades: [entity_id] }. Lê /api/states a cada 5 s com a tela aberta.
+const HA_DOMINIOS = { climate: 'Ar-condicionado', media_player: 'TV e som', light: 'Luzes', switch: 'Tomadas e interruptores', fan: 'Ventiladores', cover: 'Portões e cortinas',
+  lock: 'Fechaduras', alarm_control_panel: 'Alarme', camera: 'Câmeras', binary_sensor: 'Sensores (porta, janela, movimento)', sensor: 'Medidores', input_boolean: 'Botões' };
+const HA_LIGA = ['light', 'switch', 'fan', 'input_boolean', 'media_player', 'climate'];
+const HA_MODO = { off: 'Desligado', cool: 'Frio', heat: 'Quente', heat_cool: 'Automático', auto: 'Automático', dry: 'Seco', fan_only: 'Ventilar' };
+const HA_EST = { on: 'Ligado', off: 'Desligado', playing: 'Tocando', paused: 'Pausado', idle: 'Ligado', standby: 'Em espera', unavailable: 'Sem sinal', unknown: '—',
+  open: 'Aberto', closed: 'Fechado', opening: 'Abrindo', closing: 'Fechando', locked: 'Trancada', unlocked: 'Destrancada',
+  disarmed: 'Desarmado', armed_away: 'Armado (fora)', armed_home: 'Armado (em casa)', armed_night: 'Armado (noite)', triggered: 'DISPARADO', arming: 'Armando', pending: 'Aguardando' };
+const haConf = () => daCasa('ha')[0] || null;
+let HA_ESTADOS = {}; let HA_ERRO = ''; let HA_TIMER = 0; let HA_FOTOS = {};
+async function haPede(cfg, caminho, corpo) {
+  const url = (cfg.url || '').replace(/\/+$/, '') + caminho;
+  if (location.protocol === 'https:' && url.startsWith('http:')) throw new Error('Use o endereço https do Home Assistant (o iPhone bloqueia http).');
+  let r;
+  try {
+    r = await fetch(url, { method: corpo ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
+  } catch { throw new Error('Não conectou. Confira o endereço, a internet e se o app está liberado no Home Assistant (veja o guia).'); }
+  if (r.status === 401) throw new Error('Chave de acesso inválida.');
+  if (!r.ok) throw new Error('Home Assistant respondeu erro ' + r.status + '.');
+  return r;
+}
+async function haLeEstados(cfg) {
+  const lista = await (await haPede(cfg, '/api/states')).json();
+  const m = {}; lista.forEach((e) => { m[e.entity_id] = e; }); return m;
+}
+function haTexto(e) {
+  const d = e.entity_id.split('.')[0]; const a = e.attributes || {};
+  if (d === 'climate') {
+    const partes = [HA_MODO[e.state] || HA_EST[e.state] || e.state];
+    if (e.state !== 'off' && a.temperature != null) partes.push(`${a.temperature}°`);
+    if (a.current_temperature != null) partes.push(`ambiente ${a.current_temperature}°`);
+    return partes.join(' · ');
+  }
+  if (d === 'media_player') return [HA_EST[e.state] || e.state, a.source, a.media_title].filter(Boolean).join(' · ');
+  if (d === 'sensor') return `${e.state}${a.unit_of_measurement ? ' ' + a.unit_of_measurement : ''}`;
+  if (d === 'binary_sensor') {
+    const dc = a.device_class || '';
+    if (['door', 'window', 'garage_door', 'opening'].includes(dc)) return e.state === 'on' ? 'Aberta' : 'Fechada';
+    if (['motion', 'occupancy', 'presence'].includes(dc)) return e.state === 'on' ? 'Movimento' : 'Parado';
+    return e.state === 'on' ? 'Ativo' : 'Normal';
+  }
+  if (d === 'camera') return '';
+  return HA_EST[e.state] || e.state;
+}
+const haNome = (e) => (e.attributes || {}).friendly_name || e.entity_id;
+const haLigado = (e) => !['off', 'unavailable', 'unknown', 'standby'].includes(e.state);
+function desenhaHA(box) {
+  if (!box) return;
+  const cfg = haConf();
+  if (!cfg || !(cfg.entidades || []).length) { box.innerHTML = ''; return; }
+  const ents = cfg.entidades.map((id) => HA_ESTADOS[id] || { entity_id: id, state: 'unknown', attributes: { friendly_name: '…' } });
+  box.innerHTML = `<h2>Aparelhos ${HA_ERRO ? '<span class="pilula a">sem conexão</span>' : ''}</h2>
+    ${HA_ERRO ? `<p class="nota" style="margin-top:0">${esc(HA_ERRO)}</p>` : ''}
+    <div class="ha-grade">${ents.map((e) => {
+      const d = e.entity_id.split('.')[0]; const lig = haLigado(e);
+      const sem = e.state === 'unavailable';
+      return `<div class="ha-card${lig && HA_LIGA.includes(d) ? ' on' : ''}${d === 'camera' ? ' cam' : ''}${sem ? ' sem' : ''}">
+        ${d === 'camera' ? `<img data-ha-foto="${esc(e.entity_id)}" alt=""${HA_FOTOS[e.entity_id] ? ` src="${HA_FOTOS[e.entity_id]}"` : ''}>` : ''}
+        <div class="ha-t">${esc(haNome(e))}</div><div class="ha-d">${esc(haTexto(e))}</div>
+        ${d === 'climate' && lig ? `<div class="ha-temp"><button data-ha-temp="${esc(e.entity_id)}" data-d="-1">−</button><b>${e.attributes.temperature ?? '–'}°</b><button data-ha-temp="${esc(e.entity_id)}" data-d="1">+</button></div>` : ''}
+        ${HA_LIGA.includes(d) && !sem ? `<input type="checkbox" class="sw" data-ha-liga="${esc(e.entity_id)}"${lig ? ' checked' : ''} aria-label="Ligar ou desligar">` : ''}
+      </div>`;
+    }).join('')}</div>`;
+  $$('[data-ha-liga]', box).forEach((c) => c.addEventListener('change', async () => {
+    const id = c.dataset.haLiga; const d = id.split('.')[0];
+    try {
+      await haPede(cfg, `/api/services/${d}/${c.checked ? 'turn_on' : 'turn_off'}`, { entity_id: id });
+      if (HA_ESTADOS[id]) HA_ESTADOS[id].state = c.checked ? 'on' : 'off';
+      setTimeout(haAtualiza, 800);
+    } catch (e) { c.checked = !c.checked; toast(e.message); }
+  }));
+  $$('[data-ha-temp]', box).forEach((b) => b.addEventListener('click', async () => {
+    const id = b.dataset.haTemp; const e = HA_ESTADOS[id]; if (!e) return;
+    const passo = e.attributes.target_temp_step || 1; const nova = Math.round(((e.attributes.temperature || 23) + Number(b.dataset.d) * passo) * 10) / 10;
+    e.attributes.temperature = nova; desenhaHA(box);
+    try { await haPede(cfg, '/api/services/climate/set_temperature', { entity_id: id, temperature: nova }); } catch (er) { toast(er.message); }
+  }));
+}
+async function haAtualiza() {
+  const cfg = haConf(); const box = $('#ha-box');
+  if (!cfg || !(cfg.entidades || []).length || !box || !box.isConnected || telaAtual !== 'automacao' || document.hidden) { clearInterval(HA_TIMER); HA_TIMER = 0; return; }
+  try {
+    HA_ESTADOS = await haLeEstados(cfg); HA_ERRO = '';
+    for (const id of cfg.entidades.filter((x) => x.startsWith('camera.'))) {
+      try { const r = await haPede(cfg, `/api/camera_proxy/${id}`); const u = URL.createObjectURL(await r.blob()); if (HA_FOTOS[id]) URL.revokeObjectURL(HA_FOTOS[id]); HA_FOTOS[id] = u; } catch { /* sem foto agora */ }
+    }
+  } catch (e) { HA_ERRO = e.message; }
+  if (!(ARRASTANDO || document.activeElement?.closest?.('#ha-box'))) desenhaHA(box);
+}
+function ligaHA() {
+  desenhaHA($('#ha-box'));
+  if (!haConf()) return;
+  if (!HA_TIMER) { haAtualiza(); HA_TIMER = setInterval(haAtualiza, 5000); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && telaAtual === 'automacao') ligaHA(); });
+function formHA() {
+  const cfg = haConf();
+  formulario('Home Assistant', [
+    { k: 'url', r: 'Endereço', t: 'texto', inteiro: true, obrig: true, ph: 'https://xxxx.ui.nabu.casa' },
+    { k: 'token', r: 'Chave de acesso', t: 'texto', inteiro: true, obrig: true, dica: 'No Home Assistant: seu perfil › Segurança › Tokens de acesso de longa duração.' },
+  ], cfg || {}, async (v) => {
+    v.url = v.url.trim().replace(/\/+$/, ''); v.token = v.token.trim();
+    try { HA_ESTADOS = await haLeEstados(v); HA_ERRO = ''; } catch (e) { toast(e.message); return false; }
+    let c = cfg; if (c) { Object.assign(c, v); salva(c, true); } else c = novo('ha', { ...v, entidades: [] });
+    mudou(); setTimeout(() => escolheAparelhosHA(), 350);
+  }, cfg ? { aoApagar: () => { apaga(cfg); HA_ESTADOS = {}; }, rotuloSalvar: 'Conectar' } : { rotuloSalvar: 'Conectar' });
+}
+async function escolheAparelhosHA() {
+  const cfg = haConf(); if (!cfg) return;
+  try { HA_ESTADOS = await haLeEstados(cfg); } catch (e) { toast(e.message); return; }
+  const escolhidos = new Set(cfg.entidades || []);
+  const todosE = Object.values(HA_ESTADOS).filter((e) => HA_DOMINIOS[e.entity_id.split('.')[0]]);
+  const grupos = Object.keys(HA_DOMINIOS).filter((d) => todosE.some((e) => e.entity_id.startsWith(d + '.')));
+  const corpo = abreFolha('Escolher aparelhos', '', `${grupos.map((d) => `<h2 style="margin-top:6px">${HA_DOMINIOS[d]}</h2><div class="linhas-sw">${todosE.filter((e) => e.entity_id.startsWith(d + '.')).sort((a, b) => haNome(a).localeCompare(haNome(b)))
+    .map((e) => `<label class="sim-nao"><span>${esc(haNome(e))}<small>${esc(haTexto(e))}</small></span><input type="checkbox" class="sw" data-ent="${esc(e.entity_id)}"${escolhidos.has(e.entity_id) ? ' checked' : ''}></label>`).join('')}</div>`).join('') || '<div class="vazio">Nenhum aparelho encontrado</div>'}
+    <div class="botoes"><button class="botao principal largo" id="ha-salvar">Salvar</button></div>`);
+  $('#ha-salvar', corpo).addEventListener('click', () => {
+    const ids = $$('[data-ent]', corpo).filter((c) => c.checked).map((c) => c.dataset.ent);
+    const manter = (cfg.entidades || []).filter((id) => ids.includes(id)); // mantém a ordem antiga
+    cfg.entidades = [...manter, ...ids.filter((id) => !manter.includes(id))]; salva(cfg, true); mudou(); fechaFolha(); ligaHA();
+  });
 }
 
 // ------------------------------------------------------------ começar

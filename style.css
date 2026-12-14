@@ -176,7 +176,7 @@ nav .ponto { position: absolute; top: 5px; left: calc(50% + 9px); min-width: 8px
 /* ---------- folha (detalhes e formulários) */
 .veu { position: fixed; inset: 0; background: rgba(0,0,0,.32); z-index: 2000; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .veu.aberto { opacity: 1; pointer-events: auto; }
-.folha { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2001; max-width: 560px; margin: 0 auto; max-height: min(calc(92% + var(--falta)), calc(100% + var(--falta) - var(--barra-ios) - 10px));
+.folha { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2001; max-width: 560px; margin: 0 auto; max-height: min(calc(86% + var(--falta)), calc(100% + var(--falta) - var(--barra-ios) - 64px));
   background: var(--fundo); border-radius: 24px 24px 0 0; transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
   display: flex; flex-direction: column; box-shadow: 0 -10px 40px rgba(0,0,0,.18); }
 .folha.aberta { transform: none; }
@@ -277,3 +277,19 @@ input.sw:checked, .f input.sw:checked { background: var(--cor) radial-gradient(c
 .cmd { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid var(--linha); background: var(--cartao); color: var(--texto); font: inherit; font-weight: 600; font-size: 14px; text-align: left; cursor: pointer; min-height: 52px; }
 .cmd svg { width: 20px; height: 20px; stroke: var(--cor); fill: none; stroke-width: 2; flex-shrink: 0; }
 .cmd:active { background: var(--cor-suave); }
+
+/* Home Assistant: cartões dos aparelhos */
+.ha-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.ha-card { position: relative; background: var(--cartao); border: 1px solid var(--linha); border-radius: 16px; padding: 12px; min-height: 92px; display: flex; flex-direction: column; gap: 2px; }
+.ha-card.on { border-color: var(--cor); background: var(--cor-suave); }
+.ha-card.sem { opacity: .55; }
+.ha-card.cam { grid-column: 1 / -1; padding: 0; overflow: hidden; }
+.ha-card.cam img:not([src]) { visibility: hidden; }
+.ha-card.cam img { width: 100%; aspect-ratio: 16/9; object-fit: cover; background: var(--cinza-cl); display: block; }
+.ha-card.cam .ha-t, .ha-card.cam .ha-d { padding: 0 12px; } .ha-card.cam .ha-t { padding-top: 8px; } .ha-card.cam .ha-d { padding-bottom: 10px; }
+.ha-t { font-weight: 600; font-size: 14.5px; line-height: 1.25; padding-right: 50px; }
+.ha-d { font-size: 12.5px; color: var(--cinza-med); }
+.ha-card input.sw { position: absolute; top: 10px; right: 10px; }
+.ha-temp { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 6px; }
+.ha-temp button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--linha); background: var(--fundo); color: var(--texto); font-size: 18px; }
+.ha-temp b { font-size: 18px; min-width: 44px; text-align: center; }

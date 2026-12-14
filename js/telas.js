@@ -59,13 +59,19 @@ $('#sync').addEventListener('click', () => {
 });
 
 // ------------------------------------------------------------ trocar de casa
-$('#btn-casa').addEventListener('click', () => {
+$('#btn-casa').addEventListener('click', abreCasas);
+function abreCasas() {
   const cs = casas();
-  const corpo = abreFolha('Casas', 'Cada casa tem a sua agenda, listas e itens', `<div class="cartao lista">
-    ${cs.map((c) => `<button class="item toca" data-casa="${c.id}"><div class="corpo"><div class="t">${esc(c.nome)}</div></div>${c.id === CASA ? '<span class="pilula c">atual</span>' : '<span class="seta">›</span>'}</button>`).join('') || '<div class="vazio">Nenhuma casa ainda</div>'}
-  </div><div class="botoes"><button class="botao largo" data-vai="casas">Gerenciar casas e cômodos</button></div>`);
+  const corpo = abreFolha('Casas', '', `<div class="cartao lista" id="lista-casas">
+    ${cs.map((c) => `<div class="item" data-arrasta="${c.id}">${cs.length > 1 ? `<span class="alca-arrasta" aria-label="Arrastar">${IC_ALCA}</span>` : ''}
+      <button class="corpo toca" data-casa="${c.id}" style="text-align:left"><div class="t">${esc(c.nome)}</div>${c.endereco ? `<div class="meta">${esc(c.endereco)}</div>` : ''}</button>
+      ${c.id === CASA ? '<span class="pilula c">atual</span>' : ''}<button class="botao peq" data-ed-casa="${c.id}">Editar</button></div>`).join('') || '<div class="vazio">Nenhuma casa ainda</div>'}
+  </div><div class="botoes"><button class="botao largo" id="nova-casa">+ Nova casa</button></div>`);
   $$('[data-casa]', corpo).forEach((b) => b.addEventListener('click', () => { CASA = b.dataset.casa; gravarPref('casa', CASA); fechaFolha(); desenhaTela(); }));
-});
+  $$('[data-ed-casa]', corpo).forEach((b) => b.addEventListener('click', () => formCasa(pega(b.dataset.edCasa))));
+  $('#nova-casa', corpo).addEventListener('click', formNovaCasa);
+  ligaArrastar($('#lista-casas', corpo), (ids) => { reordenaIds(ids); });
+}
 
 // ------------------------------------------------------------ pedaços reutilizados
 function membros() { // quem usa o app (você e a Camila) + funcionários
