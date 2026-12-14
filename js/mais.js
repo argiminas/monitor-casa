@@ -361,8 +361,9 @@ DESENHA.casas = function () {
     <h2>Casas <a class="mais" id="nova-casa">+ Nova casa</a></h2>
     <div class="cartao lista">${casas().map((x) => `<div class="item"><button class="corpo toca" data-usa-casa="${x.id}" style="text-align:left"><div class="t">${esc(x.nome)}</div><div class="meta">${x.endereco ? esc(x.endereco) : ''}</div></button>${x.id === CASA ? '<span class="pilula c">atual</span>' : ''}<button class="botao peq" data-ec="${x.id}">Editar</button></div>`).join('')}</div>
     ${c ? `<h2>Cômodos de ${esc(c.nome)} <a class="mais" id="novo-comodo">+ Novo</a></h2>
-    <div class="cartao lista">${comodos().map((x, i, arr) => `<div class="item"><div class="corpo"><div class="t">${esc(x.nome)}</div></div>
-      ${i > 0 ? `<button class="botao peq" data-sobe="${x.id}" aria-label="Subir">↑</button>` : ''}<button class="botao peq" data-eco="${x.id}">Editar</button></div>`).join('') || '<div class="vazio">Nenhum cômodo</div>'}</div>` : ''}`;
+    <div class="cartao lista" id="lista-comodos">${comodos().map((x) => `<div class="item" data-arrasta="${x.id}"><span class="alca-arrasta" aria-label="Arrastar">${IC_ALCA}</span>
+      <button class="corpo toca" data-eco="${x.id}" style="text-align:left"><div class="t">${esc(x.nome)}</div></button><span class="seta">›</span></div>`).join('') || '<div class="vazio">Nenhum cômodo</div>'}</div>
+    ${comodos().length > 1 ? '<p class="nota">Segure ≡ e arraste para mudar a ordem.</p>' : ''}` : ''}`;
   $('#nova-casa').addEventListener('click', () => formulario('Nova casa', [
     { k: 'nome', r: 'Nome', t: 'texto', obrig: true, ph: 'Ex.: Casa de praia' }, { k: 'modelos', r: 'Já criar cômodos, rotinas e limpeza padrão', t: 'simnao' },
   ], { modelos: true }, (v) => { criaCasa(v.nome, v.modelos); toast('Casa criada'); }));
@@ -371,11 +372,46 @@ DESENHA.casas = function () {
     (v) => { Object.assign(x, v); salva(x); }, { aoApagar: () => { todos().filter((r) => r.casa === x.id).forEach((r) => { r.apagado = true; salva(r, true); }); apaga(x); CASA = ''; }, confirmaApagar: `Apagar "${x.nome}" e TUDO dela (rotinas, listas, itens, gastos) nos dois celulares?` }); }));
   $('#novo-comodo', el)?.addEventListener('click', () => formulario('Novo cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], {}, (v) => { novo('comodo', { ...v, ordem: comodos().length }); mudou(); }));
   $$('[data-eco]', el).forEach((b) => b.addEventListener('click', () => { const x = pega(b.dataset.eco); formulario('Cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], x, (v) => { Object.assign(x, v); salva(x); }, { aoApagar: () => apaga(x) }); }));
-  $$('[data-sobe]', el).forEach((b) => b.addEventListener('click', () => {
-    const l = comodos(); const i = l.findIndex((x) => x.id === b.dataset.sobe); if (i < 1) return;
-    [l[i - 1], l[i]] = [l[i], l[i - 1]]; l.forEach((x, j) => { if (x.ordem !== j) { x.ordem = j; salva(x, true); } }); mudou();
-  }));
+  ligaArrastar($('#lista-comodos', el), (ids) => {
+    ids.forEach((id, j) => { const x = pega(id); if (x && x.ordem !== j) { x.ordem = j; salva(x, true); } }); mudou();
+  });
 };
+// ------------------------------------------------------------ arrastar para reordenar (dedo ou mouse, pela alça ≡)
+const IC_ALCA = '<svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
+let ARRASTANDO = false;
+function ligaArrastar(lista, aoSoltar) {
+  if (!lista) return;
+  lista.addEventListener('pointerdown', (e) => {
+    const alca = e.target.closest('.alca-arrasta'); if (!alca) return;
+    e.preventDefault();
+    const linha = alca.closest('[data-arrasta]');
+    const ordemAntes = $$('[data-arrasta]', lista).map((x) => x.dataset.arrasta).join();
+    ARRASTANDO = true; linha.classList.add('arrastando');
+    navigator.vibrate?.(10);
+    let rolar = 0, ultimoY = e.clientY; const y0 = e.clientY;
+    const rola = setInterval(() => { if (rolar) { window.scrollBy(0, rolar); posiciona(ultimoY); } }, 16);
+    function posiciona(y) {
+      const outras = $$('[data-arrasta]', lista).filter((x) => x !== linha);
+      const antes = outras.find((x) => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; });
+      if (antes) { if (linha.nextElementSibling !== antes) lista.insertBefore(linha, antes); }
+      else if (lista.lastElementChild !== linha) lista.appendChild(linha);
+    }
+    const move = (ev) => {
+      ultimoY = ev.clientY; posiciona(ev.clientY);
+      // rola a tela sozinho perto das bordas (só depois de começar a arrastar)
+      rolar = Math.abs(ev.clientY - y0) < 12 ? 0 : ev.clientY < 110 ? -8 : ev.clientY > innerHeight - 140 ? 8 : 0;
+    };
+    const solta = () => {
+      clearInterval(rola);
+      removeEventListener('pointermove', move); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta);
+      linha.classList.remove('arrastando'); ARRASTANDO = false;
+      const ids = $$('[data-arrasta]', lista).map((x) => x.dataset.arrasta);
+      if (ids.join() !== ordemAntes) aoSoltar(ids); else if (redesenhoPendente) desenhaTela();
+    };
+    // escuta na janela: a linha muda de lugar na lista enquanto arrasta
+    addEventListener('pointermove', move); addEventListener('pointerup', solta); addEventListener('pointercancel', solta);
+  });
+}
 
 // ------------------------------------------------------------ AJUSTES E SINCRONIZAÇÃO
 DESENHA.ajustes = function () {

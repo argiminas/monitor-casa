@@ -225,6 +225,11 @@ input.sw:checked, .f input.sw:checked { background: var(--cor) radial-gradient(c
 .anexo.novo small { display: block; font-size: 11px; margin-top: 2px; }
 .anexo.novo { display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .item img.mini { cursor: pointer; }
+/* arrastar para reordenar */
+.alca-arrasta { width: 36px; height: 36px; margin: -4px 0 -4px -8px; display: grid; place-items: center; flex-shrink: 0; touch-action: none; cursor: grab; color: var(--cinza); -webkit-user-select: none; user-select: none; }
+.alca-arrasta svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+.item.arrastando { background: var(--cor-suave); border-radius: 12px; margin: 0 -10px; padding-left: 10px; padding-right: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.15); position: relative; z-index: 2; }
+.item.arrastando .alca-arrasta { color: var(--cor); cursor: grabbing; }
 .anexo.pdf { font-weight: 700; color: var(--vermelho); }
 .fotos-ver { display: flex; gap: 8px; overflow-x: auto; margin-top: 10px; }
 .fotos-ver img { height: 150px; border-radius: 14px; object-fit: cover; background: var(--cinza-cl); }

@@ -19,6 +19,7 @@ function desenhaTela() {
   const a = document.activeElement;
   // não redesenha a tela enquanto alguém digita nela (a sincronização chega a qualquer momento)
   if (a && a.tagName === 'INPUT' && $('main').contains(a) && a.value) { redesenhoPendente = true; return; }
+  if (typeof ARRASTANDO !== 'undefined' && ARRASTANDO) { redesenhoPendente = true; return; } // não redesenha no meio de um arrastar
   redesenhoPendente = false;
   const c = casaAtual();
   $('#nome-casa').textContent = c ? c.nome : 'monitor casa';

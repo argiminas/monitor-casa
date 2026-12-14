@@ -1,7 +1,7 @@
 /* monitor-casa — base: utilidades, folha (janela de baixo), formulários, fotos/arquivos, leitor de PDF, calendário (.ics) */
 'use strict';
 
-const VERSAO_APP = 'mc-v4';
+const VERSAO_APP = 'mc-v5';
 const params = new URLSearchParams(location.search);
 // ?teste=caio ou ?teste=camila → modo de teste no PC: sem GitHub, cada aba é "um celular" e os dois
 // sincronizam por um "GitHub de mentira" guardado no próprio navegador.
