@@ -16,7 +16,7 @@ DESENHA.mais = function () {
   const MODS = {
     limpeza: [IC.vassoura, 'Limpeza', venc ? plural(venc, 'tarefa vencida', 'tarefas vencidas') : 'Em dia'],
     itens: [IC.caixa, 'Manuais', plural(daCasa('item').length, 'aparelho', 'aparelhos')],
-    manut: [IC.ferramenta, 'Manutenção', abertas ? plural(abertas, 'pendente', 'pendentes') : 'Sem pendências'],
+    manut: [IC.ferramenta, 'Reparos', abertas ? plural(abertas, 'pendente', 'pendentes') : 'Sem pendências'],
     financas: [IC.dinheiro, 'Finanças', 'Mês atual: ' + reais(gastoMes)],
     wifi: [IC.wifi, 'Wi-Fi', plural(daCasa('wifi').length, 'rede', 'redes')],
     automacao: [IC.raio, 'Automação', [plural(nApps, 'app', 'apps'), nCmd ? plural(nCmd, 'comando', 'comandos') : ''].filter(Boolean).join(' · ')],
@@ -160,11 +160,11 @@ function abreItem(i) {
     <div class="botoes">
       <button class="botao" id="i-editar">Editar</button>
       ${i.serie ? `<button class="botao" id="i-copiar">${IC.copiar} Copiar série</button>` : ''}
-      <button class="botao" id="i-manut">${IC.ferramenta} Manutenção</button>
+      <button class="botao" id="i-manut">${IC.ferramenta} Reparo</button>
       <button class="botao" id="i-rotina">${IC.agenda} Criar rotina</button>
     </div>
     ${apps.length || cmds.length ? `<h2>Controlar</h2><div class="cmds">${apps.map((a) => `<button class="cmd" data-app-abre="${a.id}">${IC.externo}<span>${esc(a.nome)}</span></button>`).join('')}${cmds.map((c) => `<button class="cmd" data-cmd-roda="${c.id}">${IC.raio}<span>${esc(c.nome)}</span></button>`).join('')}</div>` : ''}
-    ${abertos.length ? `<h2>Manutenção pendente</h2><div class="cartao lista">${abertos.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : ''}
+    ${abertos.length ? `<h2>Reparos pendentes</h2><div class="cartao lista">${abertos.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : ''}
     ${segs.length ? `<h2>Segurança</h2><div class="cartao lista">${segs.map((d) => `<button class="item toca" data-seg-abre="${d.id}"><div class="corpo"><div class="t">${esc(d.nome)}</div></div><span class="seta">›</span></button>`).join('')}</div>` : ''}
     ${rots.length ? `<h2>Rotinas deste aparelho</h2><div class="cartao lista">${rots.map((r) => linhaRotina({ r, prox: proxima(r) })).join('')}</div>` : ''}
     <h2>Histórico</h2><div class="cartao lista">${hist.map((h) => h.manut ? linhaManut(h) : linhaHistorico(h)).join('') || '<div class="vazio">Sem registros</div>'}</div>`);
@@ -195,16 +195,16 @@ function formItem(i, pre = {}) {
 
 // ------------------------------------------------------------ MANUTENÇÃO E HISTÓRICO
 let ABA_MANUT = 'abertas', BUSCA_HIST = '';
-const STATUS = [['aberto', 'Pendente'], ['agendado', 'Agendada'], ['resolvido', 'Concluída']];
+const STATUS = [['aberto', 'Pendente'], ['agendado', 'Agendado'], ['resolvido', 'Concluído']];
 function linhaManut(m) {
-  const st = { aberto: '<span class="pilula v">pendente</span>', agendado: '<span class="pilula a">agendada</span>', resolvido: '<span class="pilula g">concluída</span>' }[m.status || 'aberto'];
+  const st = { aberto: '<span class="pilula v">pendente</span>', agendado: '<span class="pilula a">agendado</span>', resolvido: '<span class="pilula g">concluído</span>' }[m.status || 'aberto'];
   return `<button class="item toca" data-manut="${m.id}"><div class="corpo"><div class="t">${esc(m.titulo)}</div><div class="meta">${esc([m.status === 'agendado' ? '' : dataBR(m.data), pega(m.item)?.nome, nomeComodo(m.comodo), pega(m.prestador)?.nome, m.custo ? reais(m.custo) : ''].filter(Boolean).join(' · '))}</div></div>${m.status === 'agendado' && m.data ? pilulaQuando(m.data, {}) : st}</button>`;
 }
 function ligaManut() {} // os toques em [data-manut] são tratados lá embaixo, para valer em qualquer tela
 const consertosAgendados = () => daCasa('manutencao').filter((m) => m.status === 'agendado' && m.data);
 function linhaConserto(m) {
   const n = diasAte(m.data);
-  const meta = [m.rec && m.rec.tipo && m.rec.tipo !== 'unica' ? textoRecorrencia(m.rec) : 'Manutenção', pega(m.item)?.nome, nomeComodo(m.comodo), pega(m.prestador)?.nome].filter(Boolean).join(' · ');
+  const meta = ['Reparo', pega(m.item)?.nome, nomeComodo(m.comodo), pega(m.prestador)?.nome].filter(Boolean).join(' · ');
   const dir = n <= 0 ? `<button class="feito-btn" data-resolver="${m.id}">Concluir</button>` : pilulaQuando(m.data, {});
   return `<div class="item"><button class="corpo toca" data-manut="${m.id}" style="text-align:left"><div class="t"><span class="ic-mini">${IC.ferramenta}</span>${esc(m.titulo)}</div><div class="meta">${esc(meta)}${n < 0 ? ' · <b style="color:var(--vermelho)">' + quando(m.data).toLowerCase() + '</b>' : ''}</div></button>${dir}</div>`;
 }
@@ -212,13 +212,11 @@ const lk = (attr, id, nome) => `<button class="lk" ${attr}="${id}">${esc(nome)} 
 function abreManut(m) {
   if (!m) return;
   const it = pega(m.item), pr = pega(m.prestador);
-  const st = { aberto: 'Pendente', agendado: 'Agendada', resolvido: 'Concluída' }[m.status || 'aberto'];
+  const st = { aberto: 'Pendente', agendado: 'Agendado', resolvido: 'Concluído' }[m.status || 'aberto'];
   const corpo = abreFolha(m.titulo, esc(st + (m.status === 'agendado' && m.data ? ' · ' + quando(m.data).toLowerCase() : '')), `
     ${htmlAnexosVer(m.fotos)}
     <div class="campos">
-      ${campo(m.status === 'agendado' ? 'Data agendada' : m.status === 'resolvido' ? 'Concluída em' : 'Registrada em', m.data ? dataBR(m.data) : '')}
-      ${m.rec && m.rec.tipo && m.rec.tipo !== 'unica' ? campo('Periodicidade', esc(textoRecorrencia(m.rec))) : ''}
-      ${m.aviso > 0 ? campo('Aviso antecipado', esc(textoAntecedencia(m.aviso))) : ''}
+      ${campo(m.status === 'agendado' ? 'Data agendada' : m.status === 'resolvido' ? 'Concluído em' : 'Registrado em', m.data ? dataBR(m.data) : '')}
       ${campo('Custo', m.custo ? reais(m.custo) : '')}
       ${it ? campo('Aparelho', lk('data-item', it.id, it.nome), true) : ''}
       ${m.comodo && pega(m.comodo) ? campo('Cômodo', lk('data-comodo', m.comodo, nomeComodo(m.comodo))) : ''}
@@ -238,26 +236,18 @@ function abreManut(m) {
 }
 const opPessoas = () => [['', '—'], ...daCasa('pessoa').map((p) => [p.id, p.nome])];
 function agendaManut(m) {
-  formulario('Agendar manutenção', [{ k: 'data', r: 'Data', t: 'data', obrig: true }, { k: 'prestador', r: 'Responsável', t: 'select', op: opPessoas }],
+  formulario('Agendar reparo', [{ k: 'data', r: 'Data', t: 'data', obrig: true }, { k: 'prestador', r: 'Responsável', t: 'select', op: opPessoas }],
     { data: m.status === 'agendado' ? m.data : '', prestador: m.prestador || '' },
-    (v) => { if (!v.data) { toast('Informe a data'); return false; } Object.assign(m, v, { status: 'agendado' }); salva(m); toast('Manutenção agendada'); }, { meta: esc(m.titulo), rotuloSalvar: 'Agendar' });
+    (v) => { if (!v.data) { toast('Informe a data'); return false; } Object.assign(m, v, { status: 'agendado' }); salva(m); toast('Reparo agendado'); }, { meta: esc(m.titulo), rotuloSalvar: 'Agendar' });
 }
 function resolveManut(m) {
-  formulario('Concluir manutenção', [
+  formulario('Concluir reparo', [
     { k: 'data', r: 'Data', t: 'data' }, { k: 'prestador', r: 'Responsável', t: 'select', op: opPessoas },
     { k: 'custo', r: 'Custo', t: 'dinheiro', dica: 'Lançado em Finanças' }, { k: 'nota', r: 'Observações', t: 'area' },
   ], { data: hojeIso(), prestador: m.prestador || '', custo: m.custo || '', nota: m.nota || '' },
-  (v) => { Object.assign(m, v, { status: 'resolvido' }); gravaManut(m); toast(m.status === 'agendado' ? 'Concluída. Próxima: ' + dataBR(m.data) : 'Manutenção concluída'); }, { meta: esc(m.titulo), rotuloSalvar: 'Concluir' });
+  (v) => { Object.assign(m, v, { status: 'resolvido' }); gravaManut(m); toast('Reparo concluído'); }, { meta: esc(m.titulo), rotuloSalvar: 'Concluir' });
 }
 function gravaManut(m) {
-  // periódica: a conclusão vai para o histórico e a próxima data é agendada
-  if (m.status === 'resolvido' && m.rec && m.rec.tipo && m.rec.tipo !== 'unica') {
-    const data = m.data || hojeIso();
-    const h = novo('historico', { titulo: m.titulo, categoria: 'Manutenção', comodo: m.comodo || '', item: m.item || '', manut: m.id, data, quem: pega(m.prestador)?.nome || '', custo: m.custo || 0, nota: m.nota || '', fotos: m.fotos || [] });
-    if (m.custo > 0) novo('gasto', { data, descricao: m.titulo, categoria: 'Manutenção', valor: m.custo, pagoPor: CFG.nome, origem: h.id });
-    m.data = proxima({ rec: m.rec, inicio: data, ultima: data, ativa: true }) || ''; m.status = m.data ? 'agendado' : 'resolvido'; m.custo = 0; m.nota = ''; m.fotos = [];
-    salva(m); return;
-  }
   if (m.status === 'resolvido' && m.custo > 0) {
     const g = daCasa('gasto').find((x) => x.origem === m.id);
     if (g) { g.valor = m.custo; g.data = m.data; g.descricao = m.titulo; salva(g, true); }
@@ -277,17 +267,16 @@ DESENHA.manut = function () {
   let corpo;
   if (ABA_MANUT === 'abertas') {
     const ab = ms.filter((m) => m.status !== 'resolvido').sort((a, b) => (a.data || '').localeCompare(b.data || ''));
-    corpo = `<div class="cartao lista">${ab.map(linhaManut).join('') || '<div class="vazio">Nenhuma manutenção pendente</div>'}</div>`;
+    corpo = `<div class="cartao lista">${ab.map(linhaManut).join('') || '<div class="vazio">Nenhum reparo pendente</div>'}</div>`;
   } else {
     const q = semAcento(BUSCA_HIST);
-    const tudo = [...daCasa('historico').map((h) => ({ h, d: h.data, txt: [h.titulo, h.nota, h.quem, nomeComodo(h.comodo)].join(' ') })),
-      ...ms.filter((m) => m.status === 'resolvido').map((m) => ({ m, d: m.data, txt: [m.titulo, m.nota, nomeComodo(m.comodo)].join(' ') }))]
+    const tudo = [...ms.filter((m) => m.status === 'resolvido').map((m) => ({ m, d: m.data, txt: [m.titulo, m.nota, nomeComodo(m.comodo)].join(' ') }))]
       .filter((x) => !q || semAcento(x.txt).includes(q)).sort((a, b) => (b.d || '').localeCompare(a.d || ''));
-    corpo = `<input class="busca" id="busca-hist" type="search" placeholder="Buscar no histórico" value="${esc(BUSCA_HIST)}">
+    corpo = `<input class="busca" id="busca-hist" type="search" placeholder="Buscar" value="${esc(BUSCA_HIST)}">
       <div class="cartao lista">${tudo.slice(0, 200).map((x) => x.h ? linhaHistorico(x.h) : linhaManut(x.m)).join('') || '<div class="vazio">Sem registros</div>'}</div>`;
   }
-  el.innerHTML = `${cabSub('Manutenção', true)}
-    <div class="segm"><button data-am="abertas" class="${ABA_MANUT === 'abertas' ? 'on' : ''}">Pendentes</button><button data-am="hist" class="${ABA_MANUT === 'hist' ? 'on' : ''}">Histórico</button></div>${corpo}`;
+  el.innerHTML = `${cabSub('Reparos', true)}
+    <div class="segm"><button data-am="abertas" class="${ABA_MANUT === 'abertas' ? 'on' : ''}">Pendentes</button><button data-am="hist" class="${ABA_MANUT === 'hist' ? 'on' : ''}">Concluídos</button></div>${corpo}`;
   $$('[data-am]', el).forEach((b) => b.addEventListener('click', () => { ABA_MANUT = b.dataset.am; DESENHA.manut(); }));
   $('#sub-novo', el).addEventListener('click', () => formManut(null));
   $('#busca-hist', el)?.addEventListener('input', (e) => { BUSCA_HIST = e.target.value; const p = e.target.selectionStart; DESENHA.manut(); const b = $('#busca-hist'); b.focus(); b.setSelectionRange(p, p); });
@@ -295,21 +284,17 @@ DESENHA.manut = function () {
 };
 function formManut(m, pre = {}) {
   const nova = !m;
-  formulario(nova ? 'Nova manutenção' : 'Manutenção', [
-    { k: 'titulo', r: 'Descrição', t: 'texto', obrig: true, inteiro: true },
+  formulario(nova ? 'Novo reparo' : 'Reparo', [
+    { k: 'titulo', r: 'Problema', t: 'texto', obrig: true, inteiro: true, ph: 'Ex.: Portão não fecha' },
     { k: 'status', r: 'Situação', t: 'select', op: STATUS },
     { k: 'data', r: 'Data', t: 'data' },
-    { k: 'rec', r: 'Periodicidade', t: 'recorrencia' },
-    { k: 'aviso', r: 'Aviso antecipado', t: 'select', op: ANTECEDENCIA },
     { k: 'item', r: 'Aparelho', t: 'select', op: () => [['', '—'], ...daCasa('item').map((i) => [i.id, i.nome])] },
     { k: 'comodo', r: 'Cômodo', t: 'select', op: opComodos },
     { k: 'prestador', r: 'Responsável', t: 'select', op: opPessoas },
     { k: 'custo', r: 'Custo', t: 'dinheiro', dica: 'Lançado em Finanças ao concluir' },
     { k: 'nota', r: 'Observações', t: 'area' },
     { k: 'fotos', r: 'Fotos', t: 'fotos' },
-  ], m ? { ...m, rec: m.rec || { tipo: 'unica' }, aviso: String(m.aviso || 0) } : { status: 'aberto', data: hojeIso(), rec: { tipo: 'unica' }, aviso: '0', ...pre }, (v) => {
-    v.aviso = Number(v.aviso) || 0; v.rec = recSemDias(v.rec);
-    if (v.rec.tipo !== 'unica' && v.status === 'aberto' && v.data) v.status = 'agendado';
+  ], m || { status: 'aberto', data: hojeIso(), ...pre }, (v) => {
     if (nova) m = novo('manutencao', v); else Object.assign(m, v);
     gravaManut(m);
   }, nova ? {} : { aoApagar: () => apaga(m) });
@@ -906,7 +891,7 @@ function resumoComodo(id) {
   const seg = daCasa('seguranca').filter((d) => d.comodo === id);
   const hist = daCasa('historico').filter((h) => h.comodo === id);
   const pend = atras.length + manutAb.length;
-  const status = atras.length ? plural(atras.length, 'atrasada', 'atrasadas') : manutAb.length ? plural(manutAb.length, 'manutenção pendente', 'manutenções pendentes')
+  const status = atras.length ? plural(atras.length, 'atrasada', 'atrasadas') : manutAb.length ? plural(manutAb.length, 'reparo pendente', 'reparos pendentes')
     : hoje.length ? 'Pendente hoje' : limpVenc.length ? plural(limpVenc.length, 'limpeza vencida', 'limpezas vencidas') : 'Em dia';
   return { rs, atras, hoje, limp, limpVenc, itens, manut, manutAb, lista, apps, cmds, seg, hist, pend, status, nivel: pend ? 'v' : hoje.length || limpVenc.length ? 'a' : 'c' };
 }
@@ -926,14 +911,14 @@ DESENHA.comodo = function () {
     <div class="titulo-linha"><h1>${esc(c.nome)}</h1><button class="mais-btn" id="cm-novo" aria-label="Adicionar">+</button></div>
     <p class="sub">${esc(maiuscula(R.status))}</p>
     ${sec('Rotinas', rsOrd.length ? `<div class="cartao lista">${rsOrd.map((x) => linhaRotina(x, { feito: x.prox && diasAte(x.prox) <= 0 })).join('')}</div>` : '')}
-    ${sec('Manutenção pendente', R.manutAb.length ? `<div class="cartao lista">${R.manutAb.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : '')}
+    ${sec('Reparos pendentes', R.manutAb.length ? `<div class="cartao lista">${R.manutAb.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : '')}
     ${sec('Aparelhos e manuais', R.itens.length ? `<div class="cartao lista">${R.itens.map(itemLinha).join('')}</div>` : '')}
     ${sec('Automação', R.apps.length || R.cmds.length ? `<div class="cartao">${R.apps.length ? `<div class="grade-apps">${R.apps.map((a) => `<button class="app" data-app-abre="${a.id}">${iconeApp(a)}<span>${esc(a.nome)}</span></button>`).join('')}</div>` : ''}
       ${R.cmds.length ? `<div class="cmds">${R.cmds.map((x) => `<button class="cmd" data-cmd-roda="${x.id}">${IC.raio}<span>${esc(x.nome)}</span></button>`).join('')}</div>` : ''}</div>` : '')}
     ${sec('Segurança', R.seg.length ? `<div class="cartao lista">${R.seg.map((d) => `<button class="item toca" data-seg="${d.id}"><div class="corpo"><div class="t">${esc(d.nome)}</div><div class="meta">${esc([d.marca, d.app].filter(Boolean).join(' · '))}</div></div><span class="seta">›</span></button>`).join('')}</div>` : '')}
     ${sec('Limpeza', R.limp.length ? `<div class="cartao lista">${R.limp.map((t) => `<div class="item"><button class="marcar ${tarefaVence(t) ? '' : 'on'}" data-limp-feita="${t.id}" aria-label="Feito"></button><button class="corpo toca" data-limp="${t.id}" style="text-align:left"><div class="t">${esc(t.texto)}</div><div class="meta">${textoCada(t.cada)}${t.ultima ? ' · última ' + dataCurta(t.ultima) : ''}</div></button></div>`).join('')}</div>` : '')}
     ${sec('Pendências', R.lista.length ? `<div class="cartao lista">${R.lista.map(linhaLista).join('')}</div>` : '')}
-    ${sec('Histórico', R.hist.length || R.manut.length > R.manutAb.length ? `<div class="cartao lista">${[...R.hist.map((h) => ({ d: h.data, t: h.titulo, m: [h.quem, h.custo ? reais(h.custo) : ''].filter(Boolean).join(' · ') })), ...R.manut.filter((m) => m.status === 'resolvido').map((m) => ({ d: m.data, t: m.titulo, m: 'manutenção' }))]
+    ${sec('Histórico', R.hist.length || R.manut.length > R.manutAb.length ? `<div class="cartao lista">${[...R.hist.map((h) => ({ d: h.data, t: h.titulo, m: [h.quem, h.custo ? reais(h.custo) : ''].filter(Boolean).join(' · ') })), ...R.manut.filter((m) => m.status === 'resolvido').map((m) => ({ d: m.data, t: m.titulo, m: 'reparo' }))]
       .sort((a, b) => (b.d || '').localeCompare(a.d || '')).slice(0, 8).map((h) => `<div class="item"><div class="corpo"><div class="t">${esc(h.t)}</div><div class="meta">${esc([dataBR(h.d), h.m].filter(Boolean).join(' · '))}</div></div></div>`).join('')}</div>` : '')}
     ${!R.rs.length && !R.itens.length && !R.limp.length && !R.manut.length && !R.apps.length && !R.seg.length ? '<div class="vazio">Nenhum registro neste cômodo</div>' : ''}
     <div class="botoes"><button class="botao largo" id="cm-editar">Editar cômodo</button></div>`;
@@ -942,7 +927,7 @@ DESENHA.comodo = function () {
   $('#cm-editar', el).addEventListener('click', () => formulario('Cômodo', [{ k: 'nome', r: 'Nome', t: 'texto', obrig: true }], c, (v) => { Object.assign(c, v); salva(c); }, { aoApagar: () => apaga(c) }));
   $('#cm-novo', el).addEventListener('click', () => {
     const ops = [['item', IC.caixa, 'Aparelho ou manual', () => formItem(null, { comodo: c.id })],
-      ['manut', IC.ferramenta, 'Manutenção', () => formManut(null, { comodo: c.id })],
+      ['manut', IC.ferramenta, 'Reparo', () => formManut(null, { comodo: c.id })],
       ['rot', IC.agenda, 'Rotina', () => { formRotina(null); const s = $('#folha [data-k="comodo"]'); if (s) (s.matches('select') ? s : s.querySelector('select')).value = c.id; }],
       ['limp', IC.vassoura, 'Limpeza', () => formLimpeza(null, { comodo: c.id })],
       ['lista', IC.arquivo, 'Item de lista ou tarefa', () => formulario('Novo item', [{ k: 'texto', r: 'Descrição', t: 'texto', obrig: true, inteiro: true }, { k: 'lista', r: 'Lista', t: 'select', op: LISTAS }, { k: 'pessoa', r: 'Para quem (tarefas)', t: 'select', op: () => [['', '—'], ...equipe().map((p) => [p.id, p.nome])] }], { lista: 'casa' }, (v) => { novo('lista', { ...v, comodo: c.id, feito: false }); mudou(); })]];

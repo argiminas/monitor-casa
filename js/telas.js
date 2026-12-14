@@ -170,9 +170,9 @@ DESENHA.inicio = function () {
   ${insumos.length ? `<div class="cartao aviso-cartao" style="margin-top:10px"><div class="rotulo">Comprar antes</div>${insumos.map(({ r, prox }) => `<div class="item"><div class="corpo"><div class="t">${esc(r.insumos)}</div><div class="meta">para ${esc(r.nome.toLowerCase())} · ${quando(prox).toLowerCase()}</div></div><button class="add-btn" data-insumo="${r.id}">+ Compras</button></div>`).join('')}</div>` : ''}
   ${comodos().length ? `<h2>Cômodos <a class="mais" data-vai="casas">Todos ›</a></h2>${cartoesComodos()}` : ''}
   <h2>Próximos dias</h2>
-  <div class="cartao lista">${consertosAgendados().filter((m) => { const n = diasAte(m.data); return n >= 1 && n <= Math.max(7, m.aviso || 0); }).map(linhaConserto).join('')}${semana.slice(0, 6).map((x) => linhaRotina(x)).join('')}${!semana.length && !consertosAgendados().some((m) => { const n = diasAte(m.data); return n >= 1 && n <= 7; }) ? '<div class="vazio">Nada nos próximos dias</div>' : ''}</div>
+  <div class="cartao lista">${consertosAgendados().filter((m) => { const n = diasAte(m.data); return n >= 1 && n <= 7; }).map(linhaConserto).join('')}${semana.slice(0, 6).map((x) => linhaRotina(x)).join('')}${!semana.length && !consertosAgendados().some((m) => { const n = diasAte(m.data); return n >= 1 && n <= 7; }) ? '<div class="vazio">Nada nos próximos dias</div>' : ''}</div>
   ${garantias.length ? `<h2>Garantias vencendo</h2><div class="cartao lista">${garantias.map((i) => `<button class="item toca" data-item="${i.id}"><div class="corpo"><div class="t">${esc(i.nome)}</div><div class="meta">Garantia até ${dataBR(i.garantia)}</div></div><span class="pilula a">${quando(i.garantia)}</span></button>`).join('')}</div>` : ''}
-  ${manutAbertas > consHoje.length ? `<button class="cartao modulo" style="margin-top:14px" data-vai="manut"><div class="icone">${IC.ferramenta}</div><div><div class="t">${plural(manutAbertas, 'manutenção pendente', 'manutenções pendentes')}</div></div><span class="seta">›</span></button>` : ''}`;
+  ${manutAbertas > consHoje.length ? `<button class="cartao modulo" style="margin-top:14px" data-vai="manut"><div class="icone">${IC.ferramenta}</div><div><div class="t">${plural(manutAbertas, 'reparo pendente', 'reparos pendentes')}</div></div><span class="seta">›</span></button>` : ''}`;
   ligaLinhasLista(el);
   $('#ir-sem-data', el)?.addEventListener('click', formDatas);
   $('#push-dispensa', el)?.addEventListener('click', () => { gravarPref('push-dispensado', '1'); DESENHA.inicio(); toast('Pode ser ativado em Ajustes'); });
@@ -289,7 +289,7 @@ function exportaCalendario(lista) {
   const BY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
   const evs = [];
   for (const r of lista) {
-    if (r.tipo === 'manutencao') { if (!r.data) continue; r = { id: r.id, nome: 'Manutenção: ' + r.titulo, rec: r.rec && r.rec.tipo ? r.rec : { tipo: 'unica' }, inicio: r.data, aviso: r.aviso, nota: [pega(r.prestador)?.nome, r.nota].filter(Boolean).join('\n') }; }
+    if (r.tipo === 'manutencao') { if (!r.data) continue; r = { id: r.id, nome: 'Reparo: ' + r.titulo, rec: { tipo: 'unica' }, inicio: r.data, aviso: 0, nota: [pega(r.prestador)?.nome, r.nota].filter(Boolean).join('\n') }; }
     const prox = proxima(r); if (!prox) continue;
     const rec = r.rec || {}; const n = rec.n || 1;
     const e = { uid: r.id, data: prox, titulo: r.nome, descricao: [r.insumos ? 'Comprar antes: ' + r.insumos : '', r.nota].filter(Boolean).join('\n'), antes: r.aviso > 0 ? r.aviso : 0, textoAntes: r.insumos ? `Comprar ${r.insumos} (${r.nome})` : `${r.nome}: em ${plural(r.aviso, 'dia', 'dias')}` };
@@ -316,8 +316,8 @@ DESENHA.agenda = function () {
   const todas = rotinas();
   const cats = [...new Set(todas.map((x) => x.r.categoria).filter(Boolean))].sort((a, b) => CATEGORIAS.indexOf(a) - CATEGORIAS.indexOf(b));
   const filtra = (x) => (!AG.cat || x.r.categoria === AG.cat);
-  const cons = consertosAgendados(); if (cons.length) cats.push('Manutenção');
-  const consF = !AG.cat || AG.cat === 'Manutenção' ? cons : [];
+  const cons = consertosAgendados(); if (cons.length) cats.push('Reparos');
+  const consF = !AG.cat || AG.cat === 'Reparos' ? cons : [];
   const eq = equipe().filter((p) => visitas(p, hojeIso(), somaDias(hojeIso(), 31)).length); if (eq.length) cats.push('Equipe');
   const eqF = !AG.cat || AG.cat === 'Equipe' ? eq : [];
   const eqGrupo = (t) => t === 'Hoje' ? eqF.filter((p) => vemNoDia(p, hojeIso())).map((p) => linhaVisita(p, [])).join('')
@@ -574,7 +574,7 @@ function abrePessoa(p) {
     </div>
     ${tars.length ? `<h2>Tarefas${p.telefone ? ` <a class="mais" data-envia-tarefas="${p.id}">Enviar ›</a>` : ''}</h2><div class="cartao lista">${tars.map(linhaLista).join('')}</div>` : ''}
     ${rots.length ? `<h2>Rotinas</h2><div class="cartao lista">${rots.map((r) => linhaRotina({ r, prox: proxima(r) })).join('')}</div>` : ''}
-    ${cons.length ? `<h2>Manutenção</h2><div class="cartao lista">${cons.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : ''}
+    ${cons.length ? `<h2>Reparos</h2><div class="cartao lista">${cons.map((m) => m.status === 'agendado' && m.data ? linhaConserto(m) : linhaManut(m)).join('')}</div>` : ''}
     <h2>Pagamentos</h2>
     <div class="cartao lista">${pags.map((g) => `<div class="item"><div class="corpo"><div class="t">${esc(g.descricao)}</div><div class="meta">${dataBR(g.data)}${g.pagoPor ? ' · pago por ' + esc(g.pagoPor) : ''}</div></div><span class="valor">${reais(g.valor)}</span></div>`).join('') || '<div class="vazio">Nenhum pagamento registrado</div>'}</div>`);
   ligaLinhasLista(corpo);

@@ -217,7 +217,13 @@ const vemNoDia = (p, d) => visitas(p, d, d).length > 0;
 const equipe = () => daCasa('pessoa').filter((p) => p.papel === 'funcionario').sort((a, b) => a.nome.localeCompare(b.nome));
 const ehFaxina = (p) => !!p && /faxin|diarist|limpeza|dom[eé]stic/i.test(p.funcao || '');
 // listas antigas: "Falta na casa" entra em "Para a casa"; pedidos da faxina viram Tarefas
-function migraListas() { daCasa('lista').forEach((x) => { const l = { falta: 'casa', faxina: 'afazeres' }[x.lista]; if (l) { x.lista = l; salva(x, true); } }); }
+function migraListas() {
+  // o que se repete é rotina; reparo é pontual
+  daCasa('manutencao').filter((m) => m.rec && m.rec.tipo && m.rec.tipo !== 'unica').forEach((m) => {
+    novo('rotina', { nome: m.titulo, categoria: 'Conservação', rec: m.rec, inicio: m.data || hojeIso(), aviso: m.aviso || 0, item: m.item || '', comodo: m.comodo || '', contato: m.prestador || '', nota: m.nota || '', ativa: true }); 
+    m.apagado = true; salva(m, true);
+  });
+  daCasa('lista').forEach((x) => { const l = { falta: 'casa', faxina: 'afazeres' }[x.lista]; if (l) { x.lista = l; salva(x, true); } }); }
 
 function concluiRotina(r, v) {
   const data = v.data || hojeIso();
