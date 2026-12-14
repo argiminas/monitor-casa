@@ -412,7 +412,7 @@ DESENHA.ajustes = function () {
 /* O celular se inscreve e a inscrição vai junto com os dados (registro "push"). Todo dia às 8h um robô do
    GitHub (no repositório de dados) lê a agenda e manda os avisos para cada inscrição. */
 const VAPID_PUBLICA = 'BMHOOGYbnNyDB-4n6uQbZ1WPrwJ0YLRqfD21yCw6Zg5PoOtmbsCUvZtQuwRf1Vfi3IHFHxoK-MnvBYmHixSDGWQ';
-const TIPOS_AVISO = [['hoje', 'O que vence hoje'], ['atrasadas', 'Rotinas atrasadas'], ['comprar', 'Comprar antes (insumos)'], ['lixo', 'Lixo na véspera da coleta'], ['funcionarios', 'Quem vem trabalhar hoje'], ['garantias', 'Garantias vencendo']];
+const TIPOS_AVISO = [['hoje', 'Vence hoje'], ['atrasadas', 'Atrasadas'], ['comprar', 'Comprar antes'], ['lixo', 'Lixo (véspera)'], ['funcionarios', 'Quem vem hoje'], ['garantias', 'Garantias']];
 const minhaInscricao = () => pega(lerPref('push-id'));
 function b64urlParaBytes(s) { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); }
 function estadoPush() {
@@ -428,17 +428,18 @@ function desenhaNotif(box) {
   if (!box) return;
   const st = estadoPush(); const ins = minhaInscricao();
   const txt = {
-    instalar: 'Para receber notificações, o app precisa estar instalado na Tela de Início (Safari › Compartilhar › Adicionar à Tela de Início) e ser aberto pelo ícone.',
-    'sem-suporte': 'Este aparelho/navegador não aceita notificações de app web. No iPhone, precisa do iOS 16.4 ou mais novo.',
-    negado: 'As notificações foram bloqueadas. Para liberar: Ajustes do iPhone › Notificações › Casa › Permitir Notificações.',
-    inativo: 'Todo dia às 8h o app avisa o que vence hoje, o que está atrasado, o que comprar antes, o lixo da véspera e quem vem trabalhar. Cada celular ativa o seu.',
-    ativo: 'Ativadas neste celular. Os avisos chegam todo dia por volta das 8h (o GitHub pode atrasar alguns minutos). Escolha o que quer receber:',
+    instalar: 'Instale o app na Tela de Início e abra pelo ícone.',
+    'sem-suporte': 'Precisa do iOS 16.4 ou mais novo.',
+    negado: 'Bloqueadas. Libere em Ajustes do iPhone › Notificações › Casa.',
+    inativo: 'Avisos todo dia às 8h.',
+    ativo: '',
   }[st];
-  box.innerHTML = `<p class="nota" style="margin-top:0">${txt}</p>
-    ${st === 'ativo' ? `<div class="form" style="margin-top:8px">${TIPOS_AVISO.map(([k, t]) => `<label class="sim-nao f inteiro"><input type="checkbox" data-aviso="${k}"${(ins.prefs || {})[k] !== false ? ' checked' : ''}> ${t}</label>`).join('')}</div>` : ''}
+  box.innerHTML = `${txt ? `<p class="nota" style="margin:0 0 4px">${txt}</p>` : ''}
+    ${st === 'ativo' ? `<div class="linhas-sw">${TIPOS_AVISO.map(([k, t]) => `<label class="sim-nao"><span>${t}</span><input type="checkbox" class="sw" data-aviso="${k}"${(ins.prefs || {})[k] !== false ? ' checked' : ''}></label>`).join('')}</div>
+      <p class="nota">Todo dia às 8h.</p>` : ''}
     <div class="botoes">
       ${st === 'inativo' ? '<button class="botao principal largo" id="push-ativar">Ativar notificações</button>' : ''}
-      ${st === 'ativo' ? '<button class="botao" id="push-teste">Testar aqui</button><button class="botao perigo" id="push-desativar">Desativar</button>' : ''}
+      ${st === 'ativo' ? '<button class="botao peq" id="push-teste">Testar</button><button class="botao peq perigo" id="push-desativar">Desativar</button>' : ''}
     </div>`;
   $('#push-ativar', box)?.addEventListener('click', async () => {
     if (!sincroniza_ligada()) { toast('Ligue a sincronização com o GitHub primeiro'); return; }

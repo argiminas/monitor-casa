@@ -1,7 +1,7 @@
 /* monitor-casa — base: utilidades, folha (janela de baixo), formulários, fotos/arquivos, leitor de PDF, calendário (.ics) */
 'use strict';
 
-const VERSAO_APP = 'mc-v3';
+const VERSAO_APP = 'mc-v4';
 const params = new URLSearchParams(location.search);
 // ?teste=caio ou ?teste=camila → modo de teste no PC: sem GitHub, cada aba é "um celular" e os dois
 // sincronizam por um "GitHub de mentira" guardado no próprio navegador.
@@ -181,7 +181,7 @@ function formulario(titulo, campos, valores, aoSalvar, opc = {}) {
   return corpo;
 }
 function campoForm(c, val) {
-  const cls = `f${c.inteiro || ['area', 'semana', 'fotos', 'arquivos', 'recorrencia'].includes(c.t) ? ' inteiro' : ''}`;
+  const cls = `f${c.inteiro || ['area', 'semana', 'fotos', 'arquivos', 'recorrencia', 'simnao'].includes(c.t) ? ' inteiro' : ''}`;
   const rot = `<label>${esc(c.r)}</label>`;
   const dica = c.dica ? `<div class="dica">${esc(c.dica)}</div>` : '';
   const ph = c.ph ? ` placeholder="${esc(c.ph)}"` : '';
@@ -197,7 +197,7 @@ function campoForm(c, val) {
       return `<div class="${cls}">${rot}<select data-k="${c.k}">${ops.map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(val ?? '') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${dica}</div>`;
     }
     case 'semana': return `<div class="${cls}">${rot}<div class="semana-sel" data-k="${c.k}">${SEM_CURTA.map((s, i) => `<button data-d="${i}" class="${(val || []).includes(i) ? 'on' : ''}" aria-label="${SEMANA[i]}">${s}</button>`).join('')}</div>${dica}</div>`;
-    case 'simnao': return `<div class="${cls}"><label class="sim-nao" data-k="${c.k}"><input type="checkbox"${val ? ' checked' : ''}> ${esc(c.r)}</label>${dica}</div>`;
+    case 'simnao': return `<div class="${cls}"><label class="sim-nao" data-k="${c.k}"><span>${esc(c.r)}</span><input type="checkbox" class="sw"${val ? ' checked' : ''}></label>${dica}</div>`;
     case 'fotos': case 'arquivos': return `<div class="${cls}">${rot}<div class="anexos" data-k="${c.k}"></div>${dica}</div>`;
     case 'recorrencia': return formRecorrencia(c.k, val || {});
     default: return `<div class="${cls}">${rot}<input data-k="${c.k}" value="${esc(val)}"${ph}${c.t === 'tel' ? ' inputmode="tel"' : ''}>${dica}</div>`;
@@ -217,7 +217,7 @@ function formRecorrencia(k, r) {
       <div class="f" data-rec-n-box><input data-rec-n inputmode="numeric" value="${esc(r.n || 1)}" placeholder="N"></div>
     </div>
     <div data-rec-semana-box style="margin-top:8px"><div class="semana-sel">${SEM_CURTA.map((s, i) => `<button data-d="${i}" class="${(r.dias || []).includes(i) ? 'on' : ''}">${s}</button>`).join('')}</div></div>
-    <label class="sim-nao" data-rec-fixa-box style="margin-top:8px"><input type="checkbox" data-rec-fixa${r.fixa ? ' checked' : ''}> Datas fixas no calendário (senão conta a partir da última vez que foi feita)</label>
+    <label class="sim-nao" data-rec-fixa-box style="margin-top:8px"><span>Datas fixas no calendário<small>Desligado: conta a partir da última vez feita</small></span><input type="checkbox" class="sw" data-rec-fixa${r.fixa ? ' checked' : ''}></label>
   </div>`;
 }
 function ligaRecorrencia(corpo, k) {

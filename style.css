@@ -205,8 +205,17 @@ nav .ponto { position: absolute; top: 5px; left: calc(50% + 9px); min-width: 8px
 .semana-sel { display: flex; gap: 5px; }
 .semana-sel button { flex: 1; height: 40px; border-radius: 11px; background: var(--cinza-cl); font-weight: 700; font-size: 13px; color: var(--cinza-med); border: 1px solid var(--linha); }
 .semana-sel button.on { background: var(--cor); color: #fff; border-color: var(--cor); }
-.sim-nao { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--cinza-cl); border-radius: 12px; border: 1px solid var(--linha); min-height: 44px; font-size: 15px; }
-.sim-nao input { width: 22px; height: 22px; accent-color: var(--cor); min-height: 0; }
+.sim-nao { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--cinza-cl); border-radius: 12px; border: 1px solid var(--linha); min-height: 44px; font-size: 15px; cursor: pointer; }
+.sim-nao span { display: flex; flex-direction: column; }
+.f > label.sim-nao { text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 500; color: var(--texto); }
+.sim-nao small { font-size: 12px; color: var(--cinza-med); }
+/* chave liga/desliga (estilo iPhone) */
+input.sw, .f input.sw { -webkit-appearance: none; appearance: none; width: 46px; min-width: 46px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 99px; flex-shrink: 0; cursor: pointer;
+  background: var(--linha) radial-gradient(circle at 14px 50%, #fff 11px, transparent 12px) no-repeat; transition: background .2s; box-shadow: inset 0 0 0 1px rgba(0,0,0,.04); }
+input.sw:checked, .f input.sw:checked { background: var(--cor) radial-gradient(circle at 32px 50%, #fff 11px, transparent 12px) no-repeat; }
+.linhas-sw { background: var(--cinza-cl); border-radius: 14px; padding: 0 12px; }
+.linhas-sw .sim-nao { background: none; border: 0; border-radius: 0; padding: 8px 0; border-bottom: 1px solid var(--linha); }
+.linhas-sw .sim-nao:last-child { border-bottom: 0; }
 .anexos { display: flex; gap: 8px; flex-wrap: wrap; }
 .anexo { position: relative; width: 74px; height: 74px; border-radius: 12px; background: var(--cinza-cl); border: 1px solid var(--linha); overflow: hidden; display: grid; place-items: center; font-size: 11px; color: var(--cinza-med); text-align: center; padding: 4px; }
 .anexo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

@@ -142,7 +142,6 @@ DESENHA.inicio = function () {
     <button class="cartao kpi" data-vai="pessoas"><span class="num">${vemHoje.length}</span><span class="rot">${vemHoje.length ? 'vem hoje: ' + esc(vemHoje.map((p) => p.nome.split(' ')[0]).join(', ')) : 'funcionários hoje'}</span></button>
   </div>
   ${CFG.modo === 'github' && estadoPush() === 'inativo' && !lerPref('push-dispensado') ? `<div class="cartao" style="margin-top:14px"><div class="t" style="font-weight:600">Receber avisos no celular?</div>
-     <p class="nota">Todo dia às 8h: o que vence hoje, atrasadas, o que comprar antes, lixo e quem vem trabalhar.</p>
      <div class="botoes"><button class="botao principal" data-vai="ajustes">Ativar</button><button class="botao" id="push-dispensa">Agora não</button></div></div>` : ''}
   ${nSemData ? `<button class="cartao modulo aviso-cartao" style="margin-top:14px" id="ir-sem-data"><div class="icone">${IC.agenda}</div><div><div class="t">${plural(nSemData, 'rotina sem data', 'rotinas sem data')}</div><div class="d">Diga quando é a próxima vez de cada uma (gás, piscina, dedetização…)</div></div><span class="seta">›</span></button>` : ''}
   ${atrasadas.length ? `<div class="cartao atencao" style="margin-top:14px"><div class="rotulo">Atrasadas</div><div>${atrasadas.map((x) => linhaRotina(x, { feito: true, extra: ' · ' + quando(x.prox) })).join('')}</div></div>` : ''}
@@ -259,7 +258,7 @@ function formRotina(r) {
     { k: 'aviso', r: 'Avisar quantos dias antes', t: 'numero' },
     { k: 'contato', r: 'Contato', t: 'select', op: () => [['', '—'], ...daCasa('pessoa').map((p) => [p.id, p.nome])] },
     { k: 'item', r: 'Item da casa', t: 'select', op: () => [['', '—'], ...daCasa('item').map((i) => [i.id, i.nome])] },
-    { k: 'vespera', r: 'Lembrar na véspera (ex.: lixo)', t: 'simnao' },
+    { k: 'vespera', r: 'Avisar na véspera (ex.: lixo)', t: 'simnao' },
     { k: 'ativa', r: 'Ativa', t: 'simnao' },
     { k: 'nota', r: 'Nota', t: 'area' },
   ], v, (o) => {
