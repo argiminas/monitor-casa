@@ -353,7 +353,7 @@ let ABA_LISTA = 'compras';
 function linhaLista(x) {
   const meta = [x.qtd, x.lista === 'falta' && x.prioridade ? 'prioridade ' + x.prioridade : '', x.valor ? reais(x.valor) : '', x.prazo ? 'até ' + dataCurta(x.prazo) : '', x.responsavel, nomeComodo(x.comodo), x.nota].filter(Boolean).join(' · ');
   return `<div class="item ${x.feito ? 'feito' : ''}"><button class="marcar ${x.feito ? 'on' : ''}" data-marca="${x.id}" aria-label="Marcar"></button>
-    <button class="corpo toca" data-li="${x.id}" style="text-align:left"><div class="t">${esc(x.texto)}</div><div class="meta">${bolinha(x.criadoPor)}${esc(meta)}</div></button>${(x.fotos || [])[0] ? `<img class="mini" data-li-foto="${x.id}" data-mini="${esc(x.fotos[0].c)}" alt="">` : x.imagem ? `<img class="mini" src="${esc(x.imagem)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</div>`;
+    <button class="corpo toca" data-li="${x.id}" style="text-align:left"><div class="t">${esc(x.texto)}</div><div class="meta">${bolinha(x.criadoPor)}${esc(meta)}</div></button>${(x.fotos || [])[0] ? `<img class="mini" data-li-foto="${x.id}" data-mini="${esc(x.fotos[0].c)}" alt="">` : ''}</div>`;
 }
 function ligaLinhasLista(el) {
   $$('[data-marca]', el).forEach((b) => b.addEventListener('click', () => { const x = pega(b.dataset.marca); x.feito = !x.feito; if (x.feito) x.feitoEm = hojeIso(); salva(x); }));
@@ -386,113 +386,51 @@ function formItemLista(x) {
     ($('.botoes', corpo) || corpo).appendChild(b);
   }
 }
-// ------------------------------------------------------------ PRODUTOS (catálogo pronto + os da casa: marca, sabores/modelos, foto)
+// ------------------------------------------------------------ PRODUTOS (itens prontos para as listas: marca, sabores/modelos, foto)
 const IC_PRODUTOS = '<svg viewBox="0 0 24 24"><path d="M4.5 8.5h15l-1.4 11.2a1.5 1.5 0 0 1-1.5 1.3H7.4a1.5 1.5 0 0 1-1.5-1.3L4.5 8.5z"/><path d="M8.5 11V7a3.5 3.5 0 0 1 7 0v4"/></svg>';
 const opcoesDe = (p) => String(p.opcoes || '').split(',').map((s) => s.trim()).filter(Boolean);
 const nomeProduto = (p, op) => [p.nome, p.marca, op].filter(Boolean).join(' ');
 const produtos = () => daCasa('produto').sort((a, b) => nomeProduto(a).localeCompare(nomeProduto(b)));
-const CATS_PROD = ['Limpeza', 'Higiene e beleza', 'Mercearia', 'Bebidas', 'Laticínios e frios', 'Doces e lanches', 'Padaria e cereais', 'Piscina', 'Casa e jardim', 'Pet', 'Farmácia e outros'];
-const HOST_IMG = { f: 'images.openfoodfacts.org', p: 'images.openproductsfacts.org', b: 'images.openbeautyfacts.org' };
-const urlImg = (i) => i ? `https://${HOST_IMG[i[0]]}/images/products/${i.slice(1)}` : '';
-let CATALOGO = null;
-async function catalogo() { // ~milhares de produtos brasileiros com foto (Open Food Facts) + produtos de casa
-  if (CATALOGO) return CATALOGO;
-  try {
-    const lista = await (await fetch('catalogo/produtos.json?v=1')).json();
-    CATALOGO = lista.map((x) => ({ nome: x.n, marca: x.m, opcoes: x.o || '', tam: x.q || '', cat: x.c, imagem: urlImg(x.i), busca: comSinonimos(semAcento(`${x.n} ${x.m} ${x.o || ''}`)) }));
-  } catch { CATALOGO = []; }
-  return CATALOGO;
+function achaProdutos(q) {
+  const n = semAcento(q.trim().toLowerCase()); if (!n) return produtos();
+  return produtos().filter((p) => semAcento(`${nomeProduto(p)} ${p.opcoes || ''}`.toLowerCase()).includes(n));
 }
-// sinônimos: quem procura um acha o outro
-const SINONIMOS = [['detergente', 'lava-loucas', 'lava loucas'], ['sabao liquido', 'lava-roupas', 'lava roupas'], ['papel higienico', 'papel hig'], ['refrigerante', 'refri'], ['agua sanitaria', 'alvejante', 'cloro'], ['creme dental', 'pasta de dente'], ['amaciante', 'amaciante de roupas']];
-const comSinonimos = (s) => s + SINONIMOS.filter((g) => g.some((w) => s.includes(w))).map((g) => ' ' + g.join(' ')).join('');
-const buscaDe = (p) => p.busca || comSinonimos(semAcento(`${nomeProduto(p)} ${p.opcoes || ''}`)); // não grava nada nos registros da casa
-function bate(q, p) { return q.split(/\s+/).every((w) => buscaDe(p).includes(w)); }
-function imgProduto(p, cls = 'mini prod') {
-  if ((p.fotos || [])[0]) return `<img class="${cls}" data-mini="${esc(p.fotos[0].c)}" alt="">`;
-  if (p.imagem) return `<img class="${cls}" src="${esc(p.imagem)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls} vazia',innerHTML:IC_PRODUTOS}))">`;
-  return `<span class="${cls} vazia">${IC_PRODUTOS}</span>`;
-}
-function linhaProduto(p, k) {
+function linhaProduto(p) {
   const ops = opcoesDe(p);
-  const sub = [ops.length ? ops.join(', ') : '', p.tam].filter(Boolean).join(' · ');
-  return `<div class="item"><button class="corpo toca" data-pk="${k}" style="text-align:left;display:flex;align-items:center;gap:12px">${imgProduto(p)}
-    <span><div class="t">${esc([p.nome, p.marca].filter(Boolean).join(' · '))}</div>${sub ? `<div class="meta">${esc(sub)}</div>` : ''}</span></button>
-    ${p.id ? `<button class="botao peq" data-ed-prod="${p.id}">Editar</button>` : ''}</div>`;
+  return `<div class="item"><button class="corpo toca" data-prod="${p.id}" style="text-align:left;display:flex;align-items:center;gap:12px">
+    ${(p.fotos || [])[0] ? `<img class="mini prod" data-mini="${esc(p.fotos[0].c)}" alt="">` : `<span class="mini prod vazia">${IC_PRODUTOS}</span>`}
+    <span><div class="t">${esc([p.nome, p.marca].filter(Boolean).join(' · '))}</div>${ops.length ? `<div class="meta">${esc(ops.join(', '))}</div>` : ''}</span></button>
+    <button class="botao peq" data-ed-prod="${p.id}">Editar</button></div>`;
 }
 function ligaMinis(box) { $$('img[data-mini]', box).forEach((img) => miniatura(img.dataset.mini).then((u) => { if (u) img.src = u; })); }
-let CAT_PROD = '';
-// folha dos produtos: categorias, busca no catálogo e na internet; tocar = escolher sabor e mandar para a lista
-async function abreProdutos(lista, busca = '') {
-  const cat = await catalogo();
-  const meus = produtos();
-  if (!CAT_PROD) CAT_PROD = meus.length ? 'meus' : 'Limpeza';
-  const cats = CATS_PROD.filter((c) => cat.some((x) => x.cat === c));
-  const corpo = abreFolha('Produtos', '', `<div class="form" style="margin-bottom:6px"><div class="f inteiro"><input type="search" id="pr-busca" placeholder="Procurar (ex.: detergente ypê)" value="${esc(busca)}"></div></div>
-    <div class="chips" id="pr-cats">${meus.length ? `<button class="chip" data-cat="meus">Da casa (${meus.length})</button>` : ''}${cats.map((c) => `<button class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-    <div id="pr-res"></div>
-    <div class="botoes"><button class="botao largo" id="pr-novo">+ Cadastrar outro</button></div>
-    <p class="nota" style="text-align:center">Fotos: Open Food Facts (CC BY-SA)</p>`);
-  const res = $('#pr-res', corpo); const inp = $('#pr-busca', corpo);
-  let mostrados = []; let tempo; let pedido = 0;
+// folha com todos os produtos: tocar = escolher sabor/modelo e mandar para a lista
+function abreProdutos(lista, busca = '') {
+  const corpo = abreFolha('Produtos', '', `<div class="form" style="margin-bottom:10px"><div class="f inteiro"><input type="search" id="pr-busca" placeholder="Procurar…" value="${esc(busca)}"></div></div>
+    <div id="pr-res"></div><div class="botoes"><button class="botao largo" id="pr-novo">+ Novo produto</button></div>`);
+  const res = $('#pr-res', corpo);
   const desenha = () => {
-    const q = semAcento(inp.value.trim());
-    $$('[data-cat]', corpo).forEach((b) => b.classList.toggle('on', !q && b.dataset.cat === CAT_PROD));
-    $('#pr-cats', corpo).style.display = q ? 'none' : '';
-    let ps;
-    if (q) ps = [...produtos().filter((p) => bate(q, p)), ...cat.filter((p) => bate(q, p))];
-    else ps = CAT_PROD === 'meus' ? produtos() : cat.filter((p) => p.cat === CAT_PROD);
-    mostrados = ps.slice(0, 80);
-    res.innerHTML = `<div class="cartao lista">${mostrados.map(linhaProduto).join('') || '<div class="vazio">Nada no catálogo</div>'}</div>
-      ${ps.length > 80 ? `<p class="nota" style="text-align:center">Mostrando 80 de ${ps.length}. Digite para achar mais rápido.</p>` : ''}
-      ${q.length >= 3 ? '<h2>Na internet</h2><div class="cartao lista" id="pr-web"><div class="vazio">Procurando…</div></div>' : ''}`;
-    liga(res);
-    clearTimeout(tempo);
-    if (q.length >= 3) tempo = setTimeout(() => buscaWeb(inp.value.trim()), 600);
+    const ps = achaProdutos($('#pr-busca', corpo).value);
+    res.innerHTML = `<div class="cartao lista">${ps.map(linhaProduto).join('') || `<div class="vazio">${produtos().length ? 'Nada encontrado' : 'Cadastre os produtos que vocês sempre compram'}</div>`}</div>`;
+    ligaMinis(res);
+    $$('[data-prod]', res).forEach((b) => b.addEventListener('click', () => escolheProduto(pega(b.dataset.prod), lista)));
+    $$('[data-ed-prod]', res).forEach((b) => b.addEventListener('click', () => formProduto(pega(b.dataset.edProd), lista)));
   };
-  const liga = (box) => {
-    ligaMinis(box);
-    $$('[data-pk]', box).forEach((b) => b.addEventListener('click', () => escolheProduto(mostrados[Number(b.dataset.pk)], lista)));
-    $$('[data-ed-prod]', box).forEach((b) => b.addEventListener('click', () => formProduto(pega(b.dataset.edProd), lista)));
-  };
-  async function buscaWeb(q) {
-    const meu = ++pedido;
-    try {
-      const u = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=24&langs=pt&fields=code,product_name,product_name_pt,brands,quantity,image_front_small_url`;
-      const d = await (await fetch(u)).json(); if (meu !== pedido) return;
-      const cod = (u) => (String(u).match(/products\/([\d/]+)\//) || [])[1] || u; // mesmo produto = mesmo código de barras
-      const ja = new Set([...mostrados, ...cat].map((p) => p.imagem && cod(p.imagem)).filter(Boolean));
-      const web = (d.hits || []).filter((h) => h.image_front_small_url && !ja.has(cod(h.image_front_small_url)) && (h.product_name_pt || h.product_name))
-        .map((h) => ({ nome: h.product_name_pt || h.product_name, marca: ((h.brands || [''])[0] || '').split(':').pop(), tam: h.quantity || '', imagem: h.image_front_small_url }));
-      const box = $('#pr-web', corpo); if (!box) return;
-      const base = mostrados.length; mostrados = [...mostrados, ...web];
-      box.innerHTML = web.map((p, j) => linhaProduto(p, base + j)).join('') || '<div class="vazio">Nada encontrado</div>';
-      liga(box);
-    } catch { const box = $('#pr-web', corpo); if (box) box.innerHTML = '<div class="vazio">Sem internet</div>'; }
-  }
-  $$('[data-cat]', corpo).forEach((b) => b.addEventListener('click', () => { CAT_PROD = b.dataset.cat; desenha(); res.scrollIntoView({ block: 'nearest' }); }));
-  inp.addEventListener('input', desenha);
-  $('#pr-novo', corpo).addEventListener('click', () => formProduto(null, lista, inp.value.trim()));
+  $('#pr-busca', corpo).addEventListener('input', desenha);
+  $('#pr-novo', corpo).addEventListener('click', () => formProduto(null, lista, $('#pr-busca', corpo).value.trim()));
   desenha();
-}
-// produto do catálogo usado uma vez vira "da casa" (aparece primeiro e dá para editar sabores e foto)
-function guardaProduto(p) {
-  if (p.id) return p;
-  const ja = produtos().find((x) => x.nome === p.nome && (x.marca || '') === (p.marca || '') && (x.imagem || '') === (p.imagem || ''));
-  return ja || novo('produto', { nome: p.nome, marca: p.marca || '', opcoes: p.opcoes || '', tam: p.tam || '', imagem: p.imagem || '', cat: p.cat || '' });
 }
 function escolheProduto(p, lista) {
   const ops = opcoesDe(p);
   const adiciona = (escolhidas, qtd) => {
-    const g = guardaProduto(p);
-    (escolhidas.length ? escolhidas : ['']).forEach((op) => novo('lista', { lista, texto: nomeProduto(g, op), qtd, produto: g.id, opcao: op, fotos: (g.fotos || []).slice(0, 1), imagem: g.imagem || '', feito: false }));
+    (escolhidas.length ? escolhidas : ['']).forEach((op) => novo('lista', { lista, texto: nomeProduto(p, op), qtd, produto: p.id, opcao: op, fotos: (p.fotos || []).slice(0, 1), feito: false }));
     mudou(); toast(escolhidas.length > 1 ? `${escolhidas.length} itens na lista` : 'Na lista');
   };
-  const corpo = abreFolha(nomeProduto(p), p.tam ? esc(p.tam) : '', `<div class="foto-prod-box">${imgProduto(p, 'foto-prod')}</div>
-    ${ops.length ? `<div class="rotulo" style="color:var(--cinza-med);margin:4px 0 8px">Qual?</div>
-    <div class="chips" style="flex-wrap:wrap">${ops.map((o) => `<button class="chip" data-op="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}
+  if (!ops.length) { adiciona([], ''); fechaFolha(); return; }
+  const corpo = abreFolha(nomeProduto(p), '', `${(p.fotos || [])[0] ? `<img class="foto-prod" data-mini="${esc(p.fotos[0].c)}" alt="">` : ''}
+    <div class="rotulo" style="color:var(--cinza-med);margin:4px 0 8px">${esc(p.opcaoNome || 'Qual?')}</div>
+    <div class="chips" style="flex-wrap:wrap">${ops.map((o) => `<button class="chip" data-op="${esc(o)}">${esc(o)}</button>`).join('')}</div>
     <div class="form" style="margin-top:6px"><div class="f inteiro"><label>Quantidade</label><input id="pr-qtd" placeholder="Ex.: 2" inputmode="text"></div></div>
-    <div class="botoes"><button class="botao principal largo" id="pr-add"${ops.length ? ' disabled' : ''}>Adicionar à lista</button></div>`, { aoFechar: () => desenhaTela() });
+    <div class="botoes"><button class="botao principal largo" id="pr-add" disabled>Adicionar à lista</button></div>`, { aoFechar: () => desenhaTela() });
   ligaMinis(corpo);
   const marcadas = () => $$('[data-op].on', corpo).map((b) => b.dataset.op);
   $$('[data-op]', corpo).forEach((b) => b.addEventListener('click', () => { b.classList.toggle('on'); const n = marcadas().length; $('#pr-add', corpo).disabled = !n; $('#pr-add', corpo).textContent = n > 1 ? `Adicionar ${n} à lista` : 'Adicionar à lista'; }));
@@ -503,23 +441,21 @@ function formProduto(p, lista, nomeInicial = '') {
     { k: 'nome', r: 'Produto', t: 'texto', obrig: true, ph: 'Ex.: Detergente' },
     { k: 'marca', r: 'Marca', t: 'texto', ph: 'Ex.: Ypê' },
     { k: 'opcoes', r: 'Sabores / modelos', t: 'texto', inteiro: true, ph: 'Ex.: Clear, Limão, Maçã', dica: 'Separe por vírgula.' },
-    { k: 'tam', r: 'Tamanho', t: 'texto', ph: 'Ex.: 500 ml' },
     { k: 'fotos', r: 'Foto', t: 'fotos' },
-    { k: 'nota', r: 'Nota', t: 'area', ph: 'Ex.: onde comprar' },
+    { k: 'nota', r: 'Nota', t: 'area', ph: 'Ex.: onde comprar, tamanho' },
   ], p || { nome: nomeInicial }, (v) => {
     if (p) { Object.assign(p, v); salva(p); } else novo('produto', v);
     mudou(); setTimeout(() => abreProdutos(lista), 350);
   }, p ? { aoApagar: () => apaga(p) } : {});
 }
-// sugestões enquanto digita na lista (da casa primeiro, depois o catálogo)
+// sugestões enquanto digita na lista
 function sugereProdutos(el, lista) {
   const inp = $('#add-texto', el); const box = $('#pr-sug', el); if (!inp || !box) return;
-  inp.addEventListener('input', async () => {
-    const q = semAcento(inp.value.trim());
-    const cat = q.length >= 2 ? await catalogo() : [];
-    const ps = q.length >= 2 ? [...produtos().filter((p) => bate(q, p)), ...cat.filter((p) => bate(q, p))].slice(0, 8) : [];
-    box.innerHTML = ps.map((p, j) => `<button type="button" class="chip" data-sug="${j}">${esc(nomeProduto(p))}</button>`).join('');
-    $$('[data-sug]', box).forEach((b) => b.addEventListener('click', () => { inp.value = ''; box.innerHTML = ''; escolheProduto(ps[Number(b.dataset.sug)], lista); }));
+  inp.addEventListener('input', () => {
+    const q = inp.value.trim();
+    const ps = q.length >= 2 ? achaProdutos(q).slice(0, 6) : [];
+    box.innerHTML = ps.map((p) => `<button type="button" class="chip" data-sug="${p.id}">${esc(nomeProduto(p))}</button>`).join('');
+    $$('[data-sug]', box).forEach((b) => b.addEventListener('click', () => { inp.value = ''; box.innerHTML = ''; escolheProduto(pega(b.dataset.sug), lista); }));
   });
 }
 DESENHA.listas = function () {
