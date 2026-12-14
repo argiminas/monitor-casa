@@ -299,5 +299,9 @@ input.sw:checked, .f input.sw:checked { background: var(--cor) radial-gradient(c
 .add-rapido .prod-btn svg, .mini.prod.vazia svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linejoin: round; }
 .mini.prod { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--cinza-cl); }
 .mini.prod.vazia { display: grid; place-items: center; color: var(--cinza); }
-.foto-prod { width: 100%; max-height: 200px; object-fit: contain; border-radius: 14px; background: var(--cinza-cl); margin-bottom: 8px; }
+.foto-prod-box { display: flex; justify-content: center; margin-bottom: 8px; }
+.foto-prod { width: 100%; max-width: 220px; height: 180px; object-fit: contain; border-radius: 14px; background: #fff; }
+.foto-prod.vazia { display: grid; place-items: center; background: var(--cinza-cl); color: var(--cinza); }
+.foto-prod.vazia svg { width: 56px; height: 56px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+.mini.prod { background: #fff; object-fit: contain; }
 #pr-sug:empty { display: none; }
