@@ -141,6 +141,9 @@ DESENHA.inicio = function () {
     <button class="cartao kpi" data-vai="listas"><span class="num">${compras}</span><span class="rot">na lista de compras</span></button>
     <button class="cartao kpi" data-vai="pessoas"><span class="num">${vemHoje.length}</span><span class="rot">${vemHoje.length ? 'vem hoje: ' + esc(vemHoje.map((p) => p.nome.split(' ')[0]).join(', ')) : 'funcionários hoje'}</span></button>
   </div>
+  ${CFG.modo === 'github' && estadoPush() === 'inativo' && !lerPref('push-dispensado') ? `<div class="cartao" style="margin-top:14px"><div class="t" style="font-weight:600">Receber avisos no celular?</div>
+     <p class="nota">Todo dia às 8h: o que vence hoje, atrasadas, o que comprar antes, lixo e quem vem trabalhar.</p>
+     <div class="botoes"><button class="botao principal" data-vai="ajustes">Ativar</button><button class="botao" id="push-dispensa">Agora não</button></div></div>` : ''}
   ${nSemData ? `<button class="cartao modulo aviso-cartao" style="margin-top:14px" id="ir-sem-data"><div class="icone">${IC.agenda}</div><div><div class="t">${plural(nSemData, 'rotina sem data', 'rotinas sem data')}</div><div class="d">Diga quando é a próxima vez de cada uma (gás, piscina, dedetização…)</div></div><span class="seta">›</span></button>` : ''}
   ${atrasadas.length ? `<div class="cartao atencao" style="margin-top:14px"><div class="rotulo">Atrasadas</div><div>${atrasadas.map((x) => linhaRotina(x, { feito: true, extra: ' · ' + quando(x.prox) })).join('')}</div></div>` : ''}
   ${insumos.length ? `<div class="cartao aviso-cartao" style="margin-top:14px"><div class="rotulo">Comprar antes</div>
@@ -159,6 +162,7 @@ DESENHA.inicio = function () {
   ${manutAbertas ? `<h2>Manutenções em aberto</h2><button class="cartao modulo" data-vai="manut"><div class="icone">${IC.ferramenta}</div><div><div class="t">${plural(manutAbertas, 'manutenção', 'manutenções')}</div><div class="d">Toque para ver</div></div><span class="seta">›</span></button>` : ''}`;
   ligaLinhasLista(el);
   $('#ir-sem-data', el)?.addEventListener('click', formDatas);
+  $('#push-dispensa', el)?.addEventListener('click', () => { gravarPref('push-dispensado', '1'); DESENHA.inicio(); toast('Dá para ativar depois em Mais › Ajustes'); });
 };
 // definir de uma vez a próxima data das rotinas que ainda não têm
 function formDatas() {

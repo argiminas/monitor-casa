@@ -19,7 +19,7 @@ DESENHA.mais = function () {
     ${mod('automacao', IC.raio, 'Automação', 'LG ThinQ, SmartThings, Winker, Daikin')}
     ${mod('seguranca', IC.escudo, 'Alarme, câmeras e sensores', daCasa('seguranca').length ? plural(daCasa('seguranca').length, 'dispositivo', 'dispositivos') : 'Pronto para quando instalar')}
     ${mod('casas', IC.predio, 'Casas e cômodos', plural(casas().length, 'casa', 'casas'))}
-    ${mod('ajustes', IC.engrenagem, 'Ajustes e sincronização', CFG?.modo === 'github' ? 'Sincronizando com o GitHub' : CFG?.modo === 'teste' ? 'Modo de teste' : 'Só neste celular')}
+    ${mod('ajustes', IC.engrenagem, 'Ajustes, notificações e sincronização', CFG?.modo === 'github' ? 'Sincronizando com o GitHub' : CFG?.modo === 'teste' ? 'Modo de teste' : 'Só neste celular')}
     <p class="rodape nota" style="text-align:center">monitor-casa ${VERSAO_APP}</p>`;
 };
 
@@ -384,6 +384,8 @@ DESENHA.ajustes = function () {
   el.innerHTML = `${cabSub('Ajustes')}
     <div class="cartao"><div class="campos">${campo('Seu nome', esc(CFG?.nome || '—'))}${campo('Sincronização', modo)}${campo('Última sincronização', META.ultima ? horaDe(META.ultima) : '—', true)}</div>
       <div class="botoes"><button class="botao principal" id="aj-editar">Alterar</button>${CFG?.modo === 'github' ? '<button class="botao" id="aj-codigo">Código para o outro celular</button>' : ''}</div></div>
+    <h2>Notificações</h2>
+    <div class="cartao" id="aj-notif"></div>
     <h2>Cópia de segurança</h2>
     <div class="cartao"><p class="nota" style="margin-top:0">O GitHub já guarda todas as versões do arquivo de dados. Aqui dá para baixar uma cópia de tudo (sem as fotos).</p>
       <div class="botoes"><button class="botao" id="aj-backup">${IC.enviar} Baixar cópia (JSON)</button></div></div>
@@ -391,6 +393,7 @@ DESENHA.ajustes = function () {
     <div class="cartao"><p class="nota" style="margin-top:0">Apaga os dados guardados neste celular e baixa tudo de novo do GitHub. Nada é apagado do outro celular.</p>
       <div class="botoes"><button class="botao perigo" id="aj-limpar">Baixar tudo de novo</button></div></div>`;
   $('#aj-editar').addEventListener('click', () => formAjustes(false));
+  desenhaNotif($('#aj-notif', el));
   $('#aj-codigo', el)?.addEventListener('click', () => {
     const cod = 'MC1:' + btoa(JSON.stringify({ repo: CFG.repo, chave: CFG.chave }));
     const corpo = abreFolha('Código para o outro celular', '', `<p class="nota" style="margin-top:0">Mande este código só para a Camila (ele dá acesso aos dados da casa). No celular dela: Configurar › Colar código.</p>
@@ -405,6 +408,66 @@ DESENHA.ajustes = function () {
     DB = { regs: {} }; PEND = {}; META = {}; salvaLocal(); desenhaTela(); await sincroniza(true); toast('Dados baixados de novo');
   });
 };
+// ------------------------------------------------------------ NOTIFICAÇÕES (push)
+/* O celular se inscreve e a inscrição vai junto com os dados (registro "push"). Todo dia às 8h um robô do
+   GitHub (no repositório de dados) lê a agenda e manda os avisos para cada inscrição. */
+const VAPID_PUBLICA = 'BMHOOGYbnNyDB-4n6uQbZ1WPrwJ0YLRqfD21yCw6Zg5PoOtmbsCUvZtQuwRf1Vfi3IHFHxoK-MnvBYmHixSDGWQ';
+const TIPOS_AVISO = [['hoje', 'O que vence hoje'], ['atrasadas', 'Rotinas atrasadas'], ['comprar', 'Comprar antes (insumos)'], ['lixo', 'Lixo na véspera da coleta'], ['funcionarios', 'Quem vem trabalhar hoje'], ['garantias', 'Garantias vencendo']];
+const minhaInscricao = () => pega(lerPref('push-id'));
+function b64urlParaBytes(s) { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); }
+function estadoPush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    const iphone = /iPhone|iPad/.test(navigator.userAgent);
+    const instalado = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    return iphone && !instalado ? 'instalar' : 'sem-suporte';
+  }
+  if (Notification.permission === 'denied') return 'negado';
+  return minhaInscricao() ? 'ativo' : 'inativo';
+}
+function desenhaNotif(box) {
+  if (!box) return;
+  const st = estadoPush(); const ins = minhaInscricao();
+  const txt = {
+    instalar: 'Para receber notificações, o app precisa estar instalado na Tela de Início (Safari › Compartilhar › Adicionar à Tela de Início) e ser aberto pelo ícone.',
+    'sem-suporte': 'Este aparelho/navegador não aceita notificações de app web. No iPhone, precisa do iOS 16.4 ou mais novo.',
+    negado: 'As notificações foram bloqueadas. Para liberar: Ajustes do iPhone › Notificações › Casa › Permitir Notificações.',
+    inativo: 'Todo dia às 8h o app avisa o que vence hoje, o que está atrasado, o que comprar antes, o lixo da véspera e quem vem trabalhar. Cada celular ativa o seu.',
+    ativo: 'Ativadas neste celular. Os avisos chegam todo dia por volta das 8h (o GitHub pode atrasar alguns minutos). Escolha o que quer receber:',
+  }[st];
+  box.innerHTML = `<p class="nota" style="margin-top:0">${txt}</p>
+    ${st === 'ativo' ? `<div class="form" style="margin-top:8px">${TIPOS_AVISO.map(([k, t]) => `<label class="sim-nao f inteiro"><input type="checkbox" data-aviso="${k}"${(ins.prefs || {})[k] !== false ? ' checked' : ''}> ${t}</label>`).join('')}</div>` : ''}
+    <div class="botoes">
+      ${st === 'inativo' ? '<button class="botao principal largo" id="push-ativar">Ativar notificações</button>' : ''}
+      ${st === 'ativo' ? '<button class="botao" id="push-teste">Testar aqui</button><button class="botao perigo" id="push-desativar">Desativar</button>' : ''}
+    </div>`;
+  $('#push-ativar', box)?.addEventListener('click', async () => {
+    if (!sincroniza_ligada()) { toast('Ligue a sincronização com o GitHub primeiro'); return; }
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { toast('Permissão não dada'); desenhaNotif(box); return; }
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlParaBytes(VAPID_PUBLICA) });
+      const j = sub.toJSON();
+      // se este celular já tinha uma inscrição antiga com o mesmo endereço, reaproveita
+      const velha = todos().find((r) => r.tipo === 'push' && r.endpoint === j.endpoint);
+      const r = velha || novo('push', { casa: '' });
+      Object.assign(r, { nome: CFG.nome, endpoint: j.endpoint, chaves: j.keys, aparelho: /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'outro', prefs: r.prefs || {}, ativo: true });
+      salva(r, true);
+      gravarPref('push-id', r.id);
+      toast('Notificações ativadas'); desenhaNotif(box);
+    } catch (e) { toast('Não deu para ativar: ' + (e.message || e)); }
+  });
+  $('#push-teste', box)?.addEventListener('click', async () => {
+    const reg = await navigator.serviceWorker.ready;
+    reg.showNotification('monitor casa', { body: 'Teste: as notificações deste celular estão funcionando.', icon: 'icones/icone-192.png', tag: 'teste' });
+  });
+  $('#push-desativar', box)?.addEventListener('click', async () => {
+    try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch {}
+    if (ins) apaga(ins); gravarPref('push-id', ''); toast('Notificações desativadas'); desenhaNotif(box);
+  });
+  $$('[data-aviso]', box).forEach((c) => c.addEventListener('change', () => { ins.prefs = { ...(ins.prefs || {}), [c.dataset.aviso]: c.checked }; salva(ins, true); }));
+}
 function formAjustes(primeiraVez) {
   const v = { nome: CFG?.nome || '', modo: CFG?.modo === 'local' ? 'local' : 'github', repo: CFG?.repo || '', chave: CFG?.chave || '', codigo: '' };
   formulario(primeiraVez ? 'Configurar' : 'Ajustes', [
