@@ -211,19 +211,49 @@ const recPessoa = (p) => p.rec || { tipo: 'semana', dias: p.dias || [] };
 function visitas(p, de, ate) {
   if (p.papel !== 'funcionario') return [];
   const rec = recPessoa(p); if (!rec.tipo || rec.tipo === 'unica') return [];
+  if (rec.tipo === 'semana') { const out = []; for (let d = de, g = 0; d <= ate && g < 800; d = somaDias(d, 1), g++) if ((rec.dias || []).includes(dataObj(d).getDay())) out.push(d); return out; }
   return ocorrencias({ rec, inicio: p.inicio || hojeIso(), ativa: true }, de, ate);
 }
 const vemNoDia = (p, d) => visitas(p, d, d).length > 0;
-const equipe = () => daCasa('pessoa').filter((p) => p.papel === 'funcionario').sort((a, b) => a.nome.localeCompare(b.nome));
+const porOrdem = (a, b) => (a.ordem ?? 1e9) - (b.ordem ?? 1e9) || a.nome.localeCompare(b.nome);
+const equipe = () => daCasa('pessoa').filter((p) => p.papel === 'funcionario').sort(porOrdem);
+const moradores = () => daCasa('pessoa').filter((p) => p.papel === 'morador').sort(porOrdem);
+const ehMorador = (p) => !!p && p.papel === 'morador';
 const ehFaxina = (p) => !!p && /faxin|diarist|limpeza|dom[eé]stic/i.test(p.funcao || '');
-// listas antigas: "Falta na casa" entra em "Para a casa"; pedidos da faxina viram Tarefas
+// pagamento: por dia trabalhado, um por mês ou por serviço
+const PAGAMENTOS = [['', '—'], ['diaria', 'Por dia trabalhado'], ['mensal', 'Mensal (um pagamento no mês)'], ['servico', 'Por serviço']];
+function diaPagamento(p, mes) { // 'AAAA-MM' → data do pagamento mensal (dia 31 vira o último dia do mês)
+  const [a, m] = mes.split('-').map(Number); const ult = new Date(a, m, 0).getDate();
+  return `${mes}-${String(Math.min(Number(p.diaPag) || ult, ult)).padStart(2, '0')}`;
+}
+function resumoPagamento(p, mes = hojeIso().slice(0, 7)) {
+  if (!['diaria', 'mensal'].includes(p.pagamento) || !(p.valor > 0)) return null;
+  const fimMes = diaPagamento({ diaPag: 31 }, mes); const ate = hojeIso() < fimMes ? hojeIso() : fimMes;
+  const dias = p.pagamento === 'diaria' ? visitas(p, mes + '-01', ate).length : 0; // dias de trabalho previstos até hoje
+  const previsto = p.pagamento === 'diaria' ? dias * p.valor : Number(p.valor);
+  const pago = daCasa('gasto').filter((g) => g.pessoa === p.id && (g.data || '').startsWith(mes)).reduce((s, g) => s + (Number(g.valor) || 0), 0);
+  return { dias, previsto, pago, falta: Math.max(0, previsto - pago) };
+}
+// pagamentos mensais que vencem no dia (e ainda não foram registrados no mês)
+const pagamentosDoDia = (d = hojeIso()) => daCasa('pessoa').filter((p) => p.pagamento === 'mensal' && p.valor > 0 && diaPagamento(p, d.slice(0, 7)) === d && (resumoPagamento(p, d.slice(0, 7))?.falta || 0) > 0);
+// listas antigas: "Falta na casa" entra em Compras maiores; pedidos da faxina viram Tarefas
 function migraListas() {
   // o que se repete é rotina; reparo é pontual
   daCasa('manutencao').filter((m) => m.rec && m.rec.tipo && m.rec.tipo !== 'unica').forEach((m) => {
     novo('rotina', { nome: m.titulo, categoria: 'Conservação', rec: m.rec, inicio: m.data || hojeIso(), aviso: m.aviso || 0, item: m.item || '', comodo: m.comodo || '', contato: m.prestador || '', nota: m.nota || '', ativa: true }); 
     m.apagado = true; salva(m, true);
   });
-  daCasa('lista').forEach((x) => { const l = { falta: 'casa', faxina: 'afazeres' }[x.lista]; if (l) { x.lista = l; salva(x, true); } }); }
+  daCasa('lista').forEach((x) => { const l = { falta: 'casa', faxina: 'afazeres' }[x.lista]; if (l) { x.lista = l; salva(x, true); } });
+  // moradores (quem usa o app) viram pessoas, para receber tarefas e lembretes; id fixo evita duplicar entre os celulares
+  const c = casaAtual();
+  if (c && !c.moradoresOk) {
+    const nomes = [...new Set([CFG?.nome, ...daCasa('rotina').concat(daCasa('lista')).map((r) => r.criadoPor)].filter((n) => n && !/rob[oô]/i.test(n)).map((n) => maiuscula(n.trim())))];
+    nomes.forEach((n) => { if (!daCasa('pessoa').some((p) => semAcento(p.nome.split(' ')[0]) === semAcento(n.split(' ')[0]))) { const id = 'pe-' + c.id + '-' + semAcento(n).replace(/[^a-z0-9]/g, ''); if (!DB.regs[id]) salva({ id, tipo: 'pessoa', casa: c.id, criado: Date.now(), criadoPor: CFG?.nome || '', nome: n, papel: 'morador', funcao: 'Proprietário' }, true); } });
+    c.moradoresOk = true; salva(c, true);
+  }
+}
+// pessoa (morador) que corresponde a quem usa este celular
+const euMorador = () => moradores().find((p) => semAcento(p.nome.split(' ')[0]) === semAcento((CFG?.nome || '').split(' ')[0])) || null;
 
 function concluiRotina(r, v) {
   const data = v.data || hojeIso();
@@ -240,7 +270,11 @@ function concluiRotina(r, v) {
 const CATEGORIAS = ['Utilidades', 'Piscina', 'Jardim', 'Pragas', 'Climatização', 'Energia', 'Cozinha', 'Limpeza pesada', 'Conservação', 'Outros'];
 const CAT_GASTO = ['Funcionários', 'Gás', 'Piscina', 'Jardim', 'Pragas', 'Manutenção', 'Limpeza', 'Contas (luz, água, internet)', 'Compras', 'Obras', 'Outros'];
 const CAT_GASTO_DE = { Utilidades: 'Gás', Piscina: 'Piscina', Jardim: 'Jardim', Pragas: 'Pragas', 'Climatização': 'Manutenção', Energia: 'Manutenção', Cozinha: 'Manutenção', 'Limpeza pesada': 'Limpeza', 'Conservação': 'Obras', Outros: 'Outros' };
-const LISTAS = [['compras', 'Compras'], ['casa', 'Para a casa'], ['afazeres', 'Tarefas']];
+const LISTAS = [['compras', 'Mercado'], ['menores', 'Menores'], ['casa', 'Maiores'], ['afazeres', 'Tarefas'], ['lembretes', 'Lembretes']];
+const NOME_LISTA = { compras: 'Mercado', menores: 'Compras menores', casa: 'Compras maiores', afazeres: 'Tarefas', lembretes: 'Lembretes' };
+const ehCompra = (l) => ['compras', 'menores', 'casa'].includes(l);
+// data e hora de uma tarefa (prazo) ou lembrete (data)
+const dataLista = (x) => x.lista === 'lembretes' ? x.data || '' : x.prazo || '';
 
 const COMODOS_PADRAO = ['Sala', 'Cozinha', 'Lavanderia', 'Suíte', 'Quarto 2', 'Quarto 3', 'Banheiro social', 'Escritório', 'Área gourmet', 'Garagem', 'Piscina', 'Jardim', 'Calçada', 'Área técnica'];
 // [categoria, nome, recorrência, insumos, avisar N dias antes, cômodo, extras]
@@ -270,7 +304,7 @@ const ROTINAS_PADRAO = [
   ['Limpeza pesada', 'Limpeza do sofá', { tipo: 'meses', n: 6 }, 'Agendar a higienização', 7, 'Sala'],
   ['Limpeza pesada', 'Limpeza das cortinas', { tipo: 'meses', n: 6 }, '', 0, ''],
   ['Conservação', 'Impermeabilização (concreto e paredes)', { tipo: 'meses', n: 24 }, 'Impermeabilizante', 15, ''],
-  ['Conservação', 'Conferir lâmpadas queimadas', { tipo: 'meses', n: 1 }, '', 0, '', { nota: 'O que faltar, anote em Listas › Para a casa.' }],
+  ['Conservação', 'Conferir lâmpadas queimadas', { tipo: 'meses', n: 1 }, '', 0, '', { nota: 'O que faltar, anote em Listas › Menores.' }],
 ];
 // tarefas da faxina por cômodo: [cômodo, tarefa, a cada N dias]
 const LIMPEZA_PADRAO = [

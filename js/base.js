@@ -1,7 +1,7 @@
 /* monitor-casa — base: utilidades, folha (janela de baixo), formulários, fotos/arquivos, leitor de PDF, calendário (.ics) */
 'use strict';
 
-const VERSAO_APP = 'mc-v15';
+const VERSAO_APP = 'mc-v16';
 const params = new URLSearchParams(location.search);
 // ?teste=caio ou ?teste=camila → modo de teste no PC: sem GitHub, cada aba é "um celular" e os dois
 // sincronizam por um "GitHub de mentira" guardado no próprio navegador.
@@ -72,7 +72,13 @@ function formataCPF(s) {
 }
 // "07:00" → "7h", "07:30" → "7h30"
 function formataHora(h) { const m = /^(\d{1,2}):(\d{2})/.exec(h || ''); return m ? `${+m[1]}h${m[2] === '00' ? '' : m[2]}` : ''; }
-function textoHorario(p) { return p.entrada && p.saida ? `${formataHora(p.entrada)} às ${formataHora(p.saida)}` : p.entrada ? 'a partir das ' + formataHora(p.entrada) : (p.horario || ''); }
+// horário de um dia específico (periodicidade semanal com horário por dia) ou o padrão
+function horaNoDia(rec, iso) { const h = rec && rec.tipo === 'semana' && rec.horas && iso ? rec.horas[dataObj(iso).getDay()] : null; return h || null; }
+function textoHorario(p, iso) {
+  const h = horaNoDia(p.rec, iso); const [e, s] = Array.isArray(h) ? h : [p.entrada, p.saida];
+  return e && s ? `${formataHora(e)} às ${formataHora(s)}` : e ? 'a partir das ' + formataHora(e) : (p.horario || '');
+}
+const horaRotina = (r, iso) => horaNoDia(r.rec, iso) || r.hora || '';
 const novoId = (p = 'r') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 // cor fixa por pessoa (bolinha com a inicial)
@@ -153,7 +159,14 @@ function formulario(titulo, campos, valores, aoSalvar, opc = {}) {
   const corpo = abreFolha(titulo, opc.meta || '', html);
   const anexos = {}; // k -> lista atual [{c: caminho, n: nome, tipo}]
   campos.filter((c) => c.t === 'fotos' || c.t === 'arquivos').forEach((c) => { anexos[c.k] = [...(v[c.k] || [])]; desenhaAnexos(corpo, c, anexos[c.k]); });
-  campos.filter((c) => c.t === 'recorrencia').forEach((c) => ligaRecorrencia(corpo, c.k));
+  campos.filter((c) => c.t === 'recorrencia').forEach((c) => ligaRecorrencia(corpo, c.k, c.horas));
+  // campos que só aparecem conforme outro campo (ex.: pagamento mensal → dia do pagamento)
+  const cond = campos.filter((c) => c.se);
+  const visivel = (c) => { const w = $(`[data-k="${c.k}"]`, corpo)?.closest('.f'); return !w || w.style.display !== 'none'; };
+  if (cond.length) {
+    const atualiza = () => { const vals = {}; $$('select[data-k]', corpo).forEach((s) => { vals[s.dataset.k] = s.value; }); cond.forEach((c) => { const w = $(`[data-k="${c.k}"]`, corpo)?.closest('.f'); if (w) w.style.display = c.se(vals) ? '' : 'none'; }); };
+    corpo.addEventListener('change', atualiza); atualiza();
+  }
   $$('.semana-sel button', corpo).forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); b.classList.toggle('on'); }));
   $$('[data-cpf]', corpo).forEach((i) => i.addEventListener('input', () => { i.value = formataCPF(i.value); }));
   $('#form-gen', corpo).addEventListener('submit', (e) => e.preventDefault());
@@ -169,7 +182,7 @@ function formulario(titulo, campos, valores, aoSalvar, opc = {}) {
       else if (c.t === 'numero') out[c.k] = el.value === '' ? '' : numero(el.value);
       else if (c.t === 'dinheiro') out[c.k] = el.value === '' ? '' : numero(el.value);
       else out[c.k] = el.value.trim();
-      if (c.obrig && !out[c.k]) { toast(`Preencha: ${c.r}`); el.focus?.(); return; }
+      if (c.obrig && !out[c.k] && visivel(c)) { toast(`Preencha: ${c.r}`); el.focus?.(); return; }
     }
     const r = await aoSalvar(out);
     if (r !== false) fechaFolha();
@@ -199,7 +212,7 @@ function campoForm(c, val) {
     case 'semana': return `<div class="${cls}">${rot}<div class="semana-sel" data-k="${c.k}">${SEM_CURTA.map((s, i) => `<button data-d="${i}" class="${(val || []).includes(i) ? 'on' : ''}" aria-label="${SEMANA[i]}">${s}</button>`).join('')}</div>${dica}</div>`;
     case 'simnao': return `<div class="${cls}"><label class="sim-nao" data-k="${c.k}"><span>${esc(c.r)}</span><input type="checkbox" class="sw"${val ? ' checked' : ''}></label>${dica}</div>`;
     case 'fotos': case 'arquivos': return `<div class="${cls}">${rot}<div class="anexos" data-k="${c.k}"></div>${dica}</div>`;
-    case 'recorrencia': return formRecorrencia(c.k, val || {}, c.r);
+    case 'recorrencia': return formRecorrencia(c.k, val || {}, c.r, c.horas);
     default: return `<div class="${cls}">${rot}<input data-k="${c.k}" value="${esc(val)}"${ph}${c.t === 'tel' ? ' inputmode="tel"' : ''}>${dica}</div>`;
   }
 }
@@ -217,18 +230,20 @@ function periodoDe(r) {
   if (r.tipo === 'meses' && [1, 2, 3, 6, 12].includes(n)) return 'm' + n;
   return 'outra';
 }
-function formRecorrencia(k, r, rotulo) {
+/* horas: 1 = um horário por dia (rotinas), 2 = entrada e saída por dia (funcionários). Vazio = usa o horário padrão. */
+function formRecorrencia(k, r, rotulo, horas) {
   const p = periodoDe(r);
   const dias = r.tipo === 'semana' ? (r.dias || []) : [];
-  return `<div class="f inteiro" data-k="${k}" data-rec>
+  return `<div class="f inteiro" data-k="${k}" data-rec${horas ? ` data-horas="${horas}"` : ''}>
     <label>${esc(rotulo || 'Periodicidade')}</label>
     <select data-rec-p>${PERIODOS.map(([a, b]) => `<option value="${a}"${a === p ? ' selected' : ''}>${b}</option>`).join('')}</select>
-    <div data-rec-semana-box style="margin-top:8px"><div class="semana-sel">${SEM_CURTA.map((s, i) => `<button data-d="${i}" class="${dias.includes(i) ? 'on' : ''}">${s}</button>`).join('')}</div></div>
+    <div data-rec-semana-box style="margin-top:8px"><div class="semana-sel">${SEM_CURTA.map((s, i) => `<button data-d="${i}" class="${dias.includes(i) ? 'on' : ''}">${s}</button>`).join('')}</div>
+      ${horas ? `<div class="horas-dia" data-rec-horas data-val="${esc(JSON.stringify(r.horas || {}))}"></div>` : ''}</div>
     <div class="form" data-rec-outra-box style="margin:8px 0 0"><div class="f"><input data-rec-n inputmode="numeric" value="${esc(p === 'outra' ? r.n || 1 : 1)}" placeholder="A cada"></div>
       <div class="f"><select data-rec-u>${[['dias', 'dias'], ['semanas', 'semanas'], ['meses', 'meses']].map(([a, b]) => `<option value="${a}"${a === (p === 'outra' ? r.tipo : 'meses') ? ' selected' : ''}>${b}</option>`).join('')}</select></div></div>
   </div>`;
 }
-function ligaRecorrencia(corpo, k) {
+function ligaRecorrencia(corpo, k, horas) {
   const box = $(`[data-k="${k}"][data-rec]`, corpo);
   const atualiza = () => {
     const p = $('[data-rec-p]', box).value;
@@ -237,13 +252,28 @@ function ligaRecorrencia(corpo, k) {
   };
   $('[data-rec-p]', box).addEventListener('change', atualiza);
   atualiza();
+  const hb = $('[data-rec-horas]', box); if (!hb) return;
+  const val = JSON.parse(hb.dataset.val || '{}');
+  const lerHoras = () => $$('[data-hd]', hb).forEach((row) => { const ts = $$('input', row).map((i) => i.value); val[row.dataset.hd] = horas === 2 ? ts : ts[0]; });
+  const desenha = () => {
+    const ds = $$('.semana-sel button.on', box).map((b) => +b.dataset.d).sort();
+    hb.innerHTML = ds.length ? `<div class="dica">Horário por dia (opcional)</div>${ds.map((d) => { const v = val[d]; const [a, b] = Array.isArray(v) ? v : [v || '', ''];
+      return `<div class="hd" data-hd="${d}"><span>${SEM_3[d]}</span><input type="time" step="900" value="${esc(a || '')}">${horas === 2 ? `<span>às</span><input type="time" step="900" value="${esc(b || '')}">` : ''}</div>`; }).join('')}` : '';
+  };
+  $$('.semana-sel button', box).forEach((b) => b.addEventListener('click', () => { lerHoras(); setTimeout(desenha, 0); }));
+  desenha();
 }
 // semanal sem dias marcados: {tipo:'semana', dias:[]} (quem usa decide; ver recSemDias)
 function leRecorrencia(corpo, k) {
   const box = $(`[data-k="${k}"][data-rec]`, corpo);
   const p = $('[data-rec-p]', box).value;
   if (p === 'unica') return { tipo: 'unica' };
-  if (p === 'semana') return { tipo: 'semana', dias: $$('[data-rec-semana-box] button.on', box).map((b) => +b.dataset.d) };
+  if (p === 'semana') {
+    const r = { tipo: 'semana', dias: $$('[data-rec-semana-box] button.on', box).map((b) => +b.dataset.d) };
+    const hs = {}; $$('[data-hd]', box).forEach((row) => { const ts = $$('input', row).map((i) => i.value); if (ts[0]) hs[row.dataset.hd] = box.dataset.horas === '2' ? ts : ts[0]; });
+    if (Object.keys(hs).length) r.horas = hs;
+    return r;
+  }
   if (p === 'outra') return { tipo: $('[data-rec-u]', box).value, n: Math.max(1, parseInt($('[data-rec-n]', box).value, 10) || 1), fixa: true };
   return { tipo: { d: 'dias', s: 'semanas', m: 'meses' }[p[0]], n: +p.slice(1), fixa: true };
 }
@@ -252,7 +282,7 @@ const recSemDias = (rec) => (rec && rec.tipo === 'semana' && !(rec.dias || []).l
 function textoRecorrencia(r) {
   if (!r || !r.tipo) return '';
   const p = periodoDe(r);
-  if (p === 'semana') return r.tipo === 'semana' && (r.dias || []).length ? 'Semanal (' + r.dias.slice().sort().map((d) => SEM_3[d]).join(', ') + ')' : 'Semanal';
+  if (p === 'semana') return r.tipo === 'semana' && (r.dias || []).length ? 'Semanal (' + r.dias.slice().sort().map((d) => { const h = (r.horas || {})[d]; return SEM_3[d] + (h ? ' ' + formataHora(Array.isArray(h) ? h[0] : h) : ''); }).join(', ') + ')' : 'Semanal';
   if (p !== 'outra') return PERIODOS.find((x) => x[0] === p)[1];
   return `A cada ${r.n} ${r.tipo}`;
 }

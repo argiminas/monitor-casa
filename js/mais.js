@@ -84,7 +84,7 @@ DESENHA.limpeza = function () {
     else { t.antes = t.ultima || ''; t.ultima = hojeIso(); b.classList.add('on'); }
     setTimeout(() => salva(t), 250);
   }));
-  $('#add-pedido', el)?.addEventListener('submit', (e) => { e.preventDefault(); const v = $('#pedido-texto').value.trim(); if (!v) return; const fx = equipe().filter(ehFaxina); novo('lista', { lista: 'afazeres', texto: v, feito: false, ...(fx.length === 1 ? { pessoa: fx[0].id } : {}) }); $('#pedido-texto').value = ''; DESENHA.limpeza(); });
+  $('#add-pedido', el)?.addEventListener('submit', (e) => { e.preventDefault(); const v = $('#pedido-texto').value.trim(); if (!v) return; const fx = equipe().filter(ehFaxina); novoItemLista('afazeres', { texto: v, ...(fx.length === 1 ? { pessoa: fx[0].id } : {}) }); $('#pedido-texto').value = ''; DESENHA.limpeza(); });
   $('#limp-padrao', el)?.addEventListener('click', () => { if (confirm('Restaurar as tarefas de limpeza padrão? As tarefas criadas por vocês são mantidas.')) { const n = restauraLimpeza(); toast(`${plural(n, 'tarefa restaurada', 'tarefas restauradas')}`); } });
   $('#envia-faxina', el)?.addEventListener('click', () => {
     const venc = ts.filter(tarefaVence);
@@ -204,7 +204,8 @@ function ligaManut() {} // os toques em [data-manut] são tratados lá embaixo, 
 const consertosAgendados = () => daCasa('manutencao').filter((m) => m.status === 'agendado' && m.data);
 function linhaConserto(m) {
   const n = diasAte(m.data);
-  const meta = ['Reparo', pega(m.item)?.nome, nomeComodo(m.comodo), pega(m.prestador)?.nome].filter(Boolean).join(' · ');
+  const nt = daCasa('lista').filter((x) => x.reparo === m.id && !x.feito).length;
+  const meta = ['Reparo', pega(m.item)?.nome, nomeComodo(m.comodo), pega(m.prestador)?.nome, nt ? plural(nt, 'tarefa', 'tarefas') : ''].filter(Boolean).join(' · ');
   const dir = n <= 0 ? `<button class="feito-btn" data-resolver="${m.id}">Concluir</button>` : pilulaQuando(m.data, {});
   return `<div class="item"><button class="corpo toca" data-manut="${m.id}" style="text-align:left"><div class="t"><span class="ic-mini">${IC.ferramenta}</span>${esc(m.titulo)}</div><div class="meta">${esc(meta)}${n < 0 ? ' · <b style="color:var(--vermelho)">' + quando(m.data).toLowerCase() + '</b>' : ''}</div></button>${dir}</div>`;
 }
@@ -212,6 +213,7 @@ const lk = (attr, id, nome) => `<button class="lk" ${attr}="${id}">${esc(nome)} 
 function abreManut(m) {
   if (!m) return;
   const it = pega(m.item), pr = pega(m.prestador);
+  const lig = daCasa('lista').filter((x) => x.reparo === m.id && !x.feito).sort(ordemData);
   const st = { aberto: 'Pendente', agendado: 'Agendado', resolvido: 'Concluído' }[m.status || 'aberto'];
   const corpo = abreFolha(m.titulo, esc(st + (m.status === 'agendado' && m.data ? ' · ' + quando(m.data).toLowerCase() : '')), `
     ${htmlAnexosVer(m.fotos)}
@@ -227,7 +229,12 @@ function abreManut(m) {
       ${m.status !== 'resolvido' ? `<button class="botao principal" id="m-resolver">Concluir</button><button class="botao" id="m-agendar">${IC.agenda} ${m.status === 'agendado' ? 'Reagendar' : 'Agendar'}</button>` : ''}
       ${m.status === 'agendado' && m.data ? `<button class="botao" id="m-cal">${IC.calendario} Calendário</button>` : ''}
       <button class="botao" id="m-editar">Editar</button>
-    </div>`);
+    </div>
+    <h2>Tarefas e lembretes <a class="mais" id="m-tarefa">+ Tarefa</a><a class="mais" id="m-lembrete" style="margin-left:10px">+ Lembrete</a></h2>
+    <div class="cartao lista">${lig.map((x) => linhaLista(x, { semReparo: true })).join('') || '<div class="vazio">Nenhum vínculo</div>'}</div>`);
+  ligaLinhasLista(corpo);
+  $('#m-tarefa', corpo).addEventListener('click', () => formItemLista(null, { lista: 'afazeres', reparo: m.id, comodo: m.comodo || '', pessoa: m.prestador || '' }));
+  $('#m-lembrete', corpo).addEventListener('click', () => formItemLista(null, { lista: 'lembretes', reparo: m.id, comodo: m.comodo || '', data: hojeIso() }));
   ligaAnexosVer(corpo, m.fotos || [], 'f');
   $('#m-resolver', corpo)?.addEventListener('click', () => resolveManut(m));
   $('#m-agendar', corpo)?.addEventListener('click', () => agendaManut(m));
@@ -661,7 +668,7 @@ DESENHA.ajustes = function () {
 /* O celular se inscreve e a inscrição vai junto com os dados (registro "push"). Todo dia às 8h um robô do
    GitHub (no repositório de dados) lê a agenda e manda os avisos para cada inscrição. */
 const VAPID_PUBLICA = 'BMHOOGYbnNyDB-4n6uQbZ1WPrwJ0YLRqfD21yCw6Zg5PoOtmbsCUvZtQuwRf1Vfi3IHFHxoK-MnvBYmHixSDGWQ';
-const TIPOS_AVISO = [['hoje', 'Vence hoje'], ['atrasadas', 'Atrasadas'], ['antecipado', 'Aviso antecipado'], ['comprar', 'Comprar antes'], ['lixo', 'Lixo (véspera)'], ['funcionarios', 'Equipe do dia'], ['garantias', 'Garantias']];
+const TIPOS_AVISO = [['hoje', 'Vence hoje'], ['atrasadas', 'Atrasadas'], ['antecipado', 'Aviso antecipado'], ['comprar', 'Comprar antes'], ['lixo', 'Lixo (véspera)'], ['funcionarios', 'Equipe e pagamentos'], ['tarefas', 'Tarefas e lembretes'], ['garantias', 'Garantias']];
 const minhaInscricao = () => pega(lerPref('push-id'));
 function b64urlParaBytes(s) { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); }
 function estadoPush() {
@@ -680,12 +687,12 @@ function desenhaNotif(box) {
     instalar: 'Instale o app na Tela de Início e abra pelo ícone.',
     'sem-suporte': 'Precisa do iOS 16.4 ou mais novo.',
     negado: 'Bloqueadas. Libere em Ajustes do iPhone › Notificações › Casa.',
-    inativo: 'Resumo diário às 8h.',
+    inativo: 'Resumo diário às 8h; tarefas e lembretes no horário marcado.',
     ativo: '',
   }[st];
   box.innerHTML = `${txt ? `<p class="nota" style="margin:0 0 4px">${txt}</p>` : ''}
     ${st === 'ativo' ? `<div class="linhas-sw">${TIPOS_AVISO.map(([k, t]) => `<label class="sim-nao"><span>${t}</span><input type="checkbox" class="sw" data-aviso="${k}"${(ins.prefs || {})[k] !== false ? ' checked' : ''}></label>`).join('')}</div>
-      <p class="nota">Enviadas diariamente às 8h.</p>` : ''}
+      <p class="nota">Resumo diário às 8h. Tarefas e lembretes com hora chegam no horário marcado (até 15 min de diferença).</p>` : ''}
     <div class="botoes">
       ${st === 'inativo' ? '<button class="botao principal largo" id="push-ativar">Ativar notificações</button>' : ''}
       ${st === 'ativo' ? '<button class="botao peq" id="push-teste">Testar</button><button class="botao peq perigo" id="push-desativar">Desativar</button>' : ''}
@@ -930,7 +937,9 @@ DESENHA.comodo = function () {
       ['manut', IC.ferramenta, 'Reparo', () => formManut(null, { comodo: c.id })],
       ['rot', IC.agenda, 'Rotina', () => { formRotina(null); const s = $('#folha [data-k="comodo"]'); if (s) (s.matches('select') ? s : s.querySelector('select')).value = c.id; }],
       ['limp', IC.vassoura, 'Limpeza', () => formLimpeza(null, { comodo: c.id })],
-      ['lista', IC.arquivo, 'Item de lista ou tarefa', () => formulario('Novo item', [{ k: 'texto', r: 'Descrição', t: 'texto', obrig: true, inteiro: true }, { k: 'lista', r: 'Lista', t: 'select', op: LISTAS }, { k: 'pessoa', r: 'Para quem (tarefas)', t: 'select', op: () => [['', '—'], ...equipe().map((p) => [p.id, p.nome])] }], { lista: 'casa' }, (v) => { novo('lista', { ...v, comodo: c.id, feito: false }); mudou(); })]];
+      ['compra', IC_PRODUTOS, 'Compra', () => formItemLista(null, { lista: 'casa', comodo: c.id })],
+      ['tarefa', IC_TAREFA, 'Tarefa', () => formItemLista(null, { lista: 'afazeres', comodo: c.id })],
+      ['lembrete', IC_SINO, 'Lembrete', () => formItemLista(null, { lista: 'lembretes', comodo: c.id, data: hojeIso() })]];
     const f = abreFolha('Adicionar', esc(c.nome), `<div class="cartao lista">${ops.map(([k, ic, tx]) => `<button class="item toca" data-add="${k}"><span class="ic-linha">${ic}</span><div class="corpo"><div class="t">${tx}</div></div><span class="seta">›</span></button>`).join('')}</div>`);
     $$('[data-add]', f).forEach((b) => b.addEventListener('click', () => { const op = ops.find((o) => o[0] === b.dataset.add); fechaFolha(); setTimeout(op[3], 60); }));
   });
